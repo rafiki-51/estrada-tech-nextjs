@@ -32,6 +32,7 @@ export default function Home() {
         </Link>
       </div>
 
+      {/*
       <div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-gray-400">
         <div className="rounded-2xl border border-gray-800 px-6 py-4">
           IAM & Access Management
@@ -43,6 +44,7 @@ export default function Home() {
           Automation & DevOps
         </div>
       </div>
+      */}
     </section>
   );
 }

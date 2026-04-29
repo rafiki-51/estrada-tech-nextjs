@@ -1,6 +1,9 @@
+import Link from "next/link";
+
 const posts = [
   {
     title: "Cómo estoy construyendo mi marca personal como ingeniero cloud",
+    slug: "marca-personal-ingeniero-cloud",
     date: "2026",
     category: "Career / Cloud",
     description:
@@ -8,6 +11,7 @@ const posts = [
   },
   {
     title: "IAM explicado simple: identidad, accesos y privilegios",
+    slug: "iam-explicado-simple",
     date: "2026",
     category: "IAM",
     description:
@@ -15,6 +19,7 @@ const posts = [
   },
   {
     title: "Google Cloud KMS: conceptos clave para empezar",
+    slug: "google-cloud-kms-conceptos-clave",
     date: "2026",
     category: "Cloud Security",
     description:
@@ -22,6 +27,7 @@ const posts = [
   },
   {
     title: "Automatización: cuando un script empieza a convertirse en producto",
+    slug: "automatizacion-script-a-producto",
     date: "2026",
     category: "Automation",
     description:
@@ -47,21 +53,24 @@ export default function BlogPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {posts.map((post) => (
-          <article
-            key={post.title}
-            className="rounded-3xl border border-gray-800 bg-gray-900/60 p-6 hover:border-blue-500/60 transition"
-          >
-            <div className="flex justify-between gap-4 mb-4 text-sm text-gray-400">
-              <span className="text-blue-400">{post.category}</span>
-              <span>{post.date}</span>
-            </div>
+          <Link key={post.slug} href={`/blog/${post.slug}`}>
+            <article className="h-full rounded-3xl border border-gray-800 bg-gray-900/60 p-6 hover:border-blue-500/60 hover:bg-gray-900 transition cursor-pointer">
+              <div className="flex justify-between gap-4 mb-4 text-sm text-gray-400">
+                <span className="text-blue-400">{post.category}</span>
+                <span>{post.date}</span>
+              </div>
 
-            <h2 className="text-2xl font-bold mb-3">{post.title}</h2>
+              <h2 className="text-2xl font-bold mb-3">{post.title}</h2>
 
-            <p className="text-gray-400 leading-relaxed">
-              {post.description}
-            </p>
-          </article>
+              <p className="text-gray-400 leading-relaxed">
+                {post.description}
+              </p>
+
+              <p className="mt-6 text-sm font-medium text-blue-400">
+                Leer artículo →
+              </p>
+            </article>
+          </Link>
         ))}
       </div>
     </section>

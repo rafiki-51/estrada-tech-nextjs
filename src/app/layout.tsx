@@ -17,7 +17,7 @@ export default function RootLayout({
       <body className="bg-gray-900 text-white">
         <header className="w-full p-4 border-b border-gray-700">
           <nav className="max-w-6xl mx-auto flex justify-between items-center">
-            {/* LOGO SOLO (modo Apple 😏) */}
+            {/* LOGO */}
             <Link href="/" className="flex items-center">
               <div className="bg-gray-800/60 p-2 rounded-lg backdrop-blur-sm">
                 <Image
@@ -32,21 +32,32 @@ export default function RootLayout({
             </Link>
 
             {/* NAV */}
-            <div className="space-x-6 text-sm font-medium">
+            <div className="flex items-center space-x-6 text-sm font-medium">
               <Link href="/" className="hover:text-blue-400 transition">
                 Inicio
               </Link>
+
               <Link href="/about" className="hover:text-blue-400 transition">
                 Sobre mí
               </Link>
+
               <Link href="/projects" className="hover:text-blue-400 transition">
                 Proyectos
               </Link>
+
               <Link href="/blog" className="hover:text-blue-400 transition">
                 Blog
               </Link>
+
               <Link href="/contact" className="hover:text-blue-400 transition">
                 Contacto
+              </Link>
+
+              <Link
+                href="/en-profile"
+                className="rounded-full border border-blue-400 px-3 py-1 text-blue-400 hover:bg-blue-400 hover:text-white transition"
+              >
+                EN
               </Link>
             </div>
           </nav>
