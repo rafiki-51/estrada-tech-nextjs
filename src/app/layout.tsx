@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Rafael Estrada" }],
   creator: "Rafael Estrada",
-    openGraph: {
+  openGraph: {
     title: "Rafael Estrada | IAM, Cloud Security & Software Development",
     description:
       "Portafolio profesional de Rafael Estrada: IAM, cloud security, Google Cloud, automatización y desarrollo de software.",
@@ -30,12 +30,21 @@ export const metadata: Metadata = {
     siteName: "Estrada Engineering",
     locale: "es_CR",
     type: "website",
+    images: [
+      {
+        url: "https://estradatechsolutions.com/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Rafael Estrada - IAM & Cloud Security Engineer",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Rafael Estrada | IAM, Cloud Security & Software Development",
     description:
       "Portafolio profesional de Rafael Estrada: IAM, cloud security, Google Cloud, automatización y desarrollo de software.",
+    images: ["https://estradatechsolutions.com/og-image.png"],
   },
 };
 
