@@ -15,24 +15,24 @@ export default function RootLayout({
   return (
     <html lang="es">
       <body className="bg-gray-900 text-white">
-        <header className="w-full p-4 border-b border-gray-700">
-          <nav className="max-w-6xl mx-auto flex justify-between items-center">
+        <header className="w-full border-b border-gray-700 px-4 py-4">
+          <nav className="max-w-6xl mx-auto flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             {/* LOGO */}
-            <Link href="/" className="flex items-center">
+            <Link href="/" className="flex justify-center md:justify-start">
               <div className="bg-gray-800/60 p-2 rounded-lg backdrop-blur-sm">
                 <Image
                   src="/logo-new.png"
                   alt="Estrada Engineering"
                   width={160}
                   height={160}
-                  className="h-10 w-auto"
+                  className="h-9 w-auto md:h-10"
                   priority
                 />
               </div>
             </Link>
 
             {/* NAV */}
-            <div className="flex items-center space-x-6 text-sm font-medium">
+            <div className="flex flex-wrap items-center justify-center gap-4 text-sm font-medium md:flex-nowrap md:gap-6">
               <Link href="/" className="hover:text-blue-400 transition">
                 Inicio
               </Link>

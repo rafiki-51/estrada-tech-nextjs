@@ -52,6 +52,12 @@ const projectDetails = {
   },
 } as const;
 
+export function generateStaticParams() {
+  return Object.keys(projectDetails).map((slug) => ({
+    slug,
+  }));
+}
+
 type ProjectKey = keyof typeof projectDetails;
 
 type ProjectDetailProps = {

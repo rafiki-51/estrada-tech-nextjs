@@ -126,6 +126,12 @@ const postsContent = {
   },
 } as const;
 
+export function generateStaticParams() {
+  return Object.keys(postsContent).map((slug) => ({
+    slug,
+  }));
+}
+
 type PostKey = keyof typeof postsContent;
 
 type BlogPostProps = {
