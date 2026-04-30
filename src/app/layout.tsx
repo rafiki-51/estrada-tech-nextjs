@@ -1,10 +1,27 @@
 import "./globals.css";
 import Link from "next/link";
 import Image from "next/image";
+import type { Metadata } from "next";
 
-export const metadata = {
-  title: "Estrada Engineering",
-  description: "IAM • Cloud Security • Automation",
+export const metadata: Metadata = {
+  title: "Rafael Estrada | IAM, Cloud Security & Software Development",
+  description:
+    "Portafolio profesional de Rafael Estrada: IAM, cloud security, Google Cloud, automatización, desarrollo web, bases de datos y proyectos de software.",
+  keywords: [
+    "Rafael Estrada",
+    "IAM",
+    "Identity and Access Management",
+    "Cloud Security",
+    "Google Cloud",
+    "Google Cloud KMS",
+    "Software Development",
+    "Next.js",
+    "React",
+    "Automation",
+    "Costa Rica",
+  ],
+  authors: [{ name: "Rafael Estrada" }],
+  creator: "Rafael Estrada",
 };
 
 export default function RootLayout({
