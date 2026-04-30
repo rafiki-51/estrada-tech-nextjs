@@ -13,8 +13,8 @@ export default function ContactPage() {
 
       <p className="text-gray-300 text-lg text-center mb-12">
         Estoy disponible para conversar sobre oportunidades profesionales,
-        proyectos de desarrollo, automatización, IAM, cloud security y soluciones
-        tecnológicas para equipos o negocios.
+        proyectos de desarrollo, automatización, IAM, cloud security y
+        soluciones tecnológicas para equipos o negocios.
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -36,12 +36,14 @@ export default function ContactPage() {
           <p className="text-gray-400 mb-4">
             Perfil profesional, experiencia y conexión directa.
           </p>
-          <Link
+          <a
             href="https://www.linkedin.com/in/rafael-estrada-54326213/"
+            target="_blank"
+            rel="noopener noreferrer"
             className="text-blue-400 hover:underline"
           >
             Ver perfil
-          </Link>
+          </a>
         </div>
       </div>
 
