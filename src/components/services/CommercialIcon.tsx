@@ -1,6 +1,12 @@
 import type { CommercialIconName } from "@/types/service-page";
 
 const paths: Record<CommercialIconName, string> = {
+  "document-folder": "M2 6h8l2 3h10v12H2ZM2 6V3h8l2 3h10v3M6 13h9m-9 4h6",
+  "business-dashboard": "M2 3h20v18H2ZM2 8h20M6 17v-4m4 4v-6m4 6v-3m4 3v-5M5 5.5h.01",
+  "customer-journey": "M7 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1 14v-1a4 4 0 0 1 8 0v1m2-8h9m-3-3 3 3-3 3M7 18h10m-3-3 3 3-3 3M21 14v8",
+  "sales-channels": "M2 3h8v7H2Zm12 0h8v7h-8ZM6 10v5h12v-5M9 18h6v5H9ZM12 15v3",
+  "people-adoption": "M9 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2 16v-2a4 4 0 0 1 8 0v2m8-11a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM11 16v-2a4 4 0 0 1 8 0v2M6 21h12m-3-3 3 3-3 3",
+  roadmap: "M3 21V3h8l3 3h7v9h-8l-3-3H3M6 21h8",
   "identity-access": "M10 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2 17v-2a5 5 0 0 1 10 0v2M18 3l4 2v5c0 3-4 5-4 5s-4-2-4-5V5Zm-2 5 2 2 3-4",
   "cloud-shield": "M6 14a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 6 4 4 0 0 1 18 14Zm6-4 5 2v5c0 3-5 5-5 5s-5-2-5-5v-5Zm-2 6 2 2 3-4",
   "key-management": "M11 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0Zm-2 4 10 10 3-3-3-3-2 2m-4-4 2-2M5 7h.01",
