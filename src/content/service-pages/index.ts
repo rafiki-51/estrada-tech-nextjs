@@ -1,9 +1,10 @@
 import { services } from "@/content/services";
+import { aiAutomation } from "./ai-automation";
 import { cloudSolutions } from "./cloud-solutions";
 import { softwareEngineering } from "./software-engineering";
 import type { ServicePageContent } from "@/types/service-page";
 
-const pageContent: readonly ServicePageContent[] = [softwareEngineering, cloudSolutions];
+const pageContent: readonly ServicePageContent[] = [softwareEngineering, cloudSolutions, aiAutomation];
 
 // Route generation, metadata and landing links use the same availability rule.
 export function getServicePage(slug: string) {

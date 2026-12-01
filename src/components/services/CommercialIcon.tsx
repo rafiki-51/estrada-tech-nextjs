@@ -1,6 +1,12 @@
 import type { CommercialIconName } from "@/types/service-page";
 
 const paths: Record<CommercialIconName, string> = {
+  "ai-assistant": "M4 4h16v12H9l-5 4ZM8 8h8m-8 4h5M12 1v3",
+  "ai-agent": "M8 3h8v8H8Zm4 8v4M3 19h5v4H3Zm13 0h5v4h-5ZM5.5 19v-4h13v4M11 7h2",
+  "document-scan": "M8 3h7l4 4v14H8ZM15 3v5h4M11 12h5m-5 4h5M2 5V2h3M2 19v3h3",
+  knowledge: "M2 4h7l3 3 3-3h7v15h-7l-3 3-3-3H2ZM12 7v15M5 8h3m-3 4h3m8-4h3m-3 4h3",
+  "data-insight": "M3 3v18h18M7 17v-5m4 5V8m4 9v-7m4 7V5M17 3h5m-2.5-2.5v5",
+  "ai-control": "m12 2 9 4v6c0 6-9 10-9 10S3 18 3 12V6ZM8 12l3 3 5-6",
   "cloud-architecture": "M6 12a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 4 4 4 0 0 1 18 12ZM12 12v4M4 19h4v4H4Zm12 0h4v4h-4ZM6 19v-3h12v3",
   "cloud-migration": "M6 14a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 6 4 4 0 0 1 18 14ZM12 22V10m-4 4 4-4 4 4",
   server: "M3 3h18v7H3ZM3 14h18v7H3ZM6 6.5h.01M6 17.5h.01M10 6.5h8m-8 11h8",
