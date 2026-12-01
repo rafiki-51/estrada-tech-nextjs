@@ -1,6 +1,14 @@
-﻿import type { CommercialIconName } from "@/types/service-page";
+import type { CommercialIconName } from "@/types/service-page";
 
 const paths: Record<CommercialIconName, string> = {
+  "cloud-architecture": "M6 12a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 4 4 4 0 0 1 18 12ZM12 12v4M4 19h4v4H4Zm12 0h4v4h-4ZM6 19v-3h12v3",
+  "cloud-migration": "M6 14a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 6 4 4 0 0 1 18 14ZM12 22V10m-4 4 4-4 4 4",
+  server: "M3 3h18v7H3ZM3 14h18v7H3ZM6 6.5h.01M6 17.5h.01M10 6.5h8m-8 11h8",
+  containers: "m2 7 5-3 5 3v6l-5 3-5-3Zm0 0 5 3 5-3m-5 3v6m5-3 5-3 5 3v6l-5 3-5-3Zm0 0 5 3 5-3m-5 3v6",
+  pipeline: "M2 10h5v5H2Zm15 0h5v5h-5ZM7 12.5h10M12 12V4m-3 0h6v5H9ZM12 15v6m-3 0h6",
+  database: "M3 6c0-5 18-5 18 0s-18 5-18 0Zm0 0v12c0 5 18 5 18 0V6M3 12c0 5 18 5 18 0",
+  "cost-performance": "M3 3v18h18M7 16l4-5 4 2 6-8m-5 0h5v5",
+  recovery: "M4 9a8 8 0 1 1 0 6M4 3v6h6m2-2v6l4 2",
   custom: "m7 5-5 5 5 5m10-10 5 5-5 5M12 3l-3 14m6 3h7m-7-4h7m-5-2v4m3 0v4",
   browser: "M3 3h18v18H3ZM3 8h18M6 5.5h.01M9 5.5h.01M6 12h5v5H6m8-5h4m-4 4h4",
   cart: "M2 3h3l3 12h11l3-9H6M9 19a1 1 0 1 0 0 2 1 1 0 0 0 0-2m9 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2",

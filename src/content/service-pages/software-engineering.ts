@@ -5,6 +5,7 @@ export const softwareEngineering: ServicePageContent = {
   needsIntro: "La decisión de construir software empieza por identificar qué está frenando el trabajo y qué debería ser más sencillo.",
   catalogHeading: { examplesLabel: "Ejemplos de aplicación", title: "Del proceso al producto.", accent: "Software con dirección.", description: "Un catálogo para distintos momentos de tu negocio: construir, conectar, modernizar y evolucionar." },
   hero: {
+    graphic: "software",
     title: "Desarrollamos software a la medida de tu negocio.", highlight: "tu negocio", primaryLabel: "Hablemos de tu proyecto", secondaryLabel: "Explorar servicios",
     description: "Creamos aplicaciones, plataformas digitales y sistemas empresariales que optimizan procesos, conectan información y acompañan el crecimiento de tu empresa.",
   },

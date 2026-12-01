@@ -1,10 +1,10 @@
-﻿import type { ServiceIcon, Service } from "./service";
-export type CommercialIconName = "custom" | "browser" | "cart" | "mobile" | "enterprise" | "saas" | "plug" | "refresh" | "maintenance" | "search" | "design" | "build" | "delivery";
-export type ExampleGraphicName = "workflow" | "exchange" | "work-order";
+import type { ServiceIcon, Service } from "./service";
+export type CommercialIconName = "custom" | "browser" | "cart" | "mobile" | "enterprise" | "saas" | "plug" | "refresh" | "maintenance" | "search" | "design" | "build" | "delivery" | "cloud-architecture" | "cloud-migration" | "server" | "containers" | "pipeline" | "database" | "cost-performance" | "recovery";
+export type ExampleGraphicName = "workflow" | "exchange" | "work-order" | "cloud-transition" | "cloud-delivery" | "cloud-continuity";
 export type CommercialItem = { id: string; title: string; description: string; scope: string; icon: CommercialIconName; capabilityStatus: Service["capabilityStatus"] };
 export type ServicePageContent = {
   serviceId: string;
-  hero: { title: string; highlight?: string; description: string; primaryLabel: string; secondaryLabel: string };
+  hero: { graphic: "software" | "cloud"; title: string; highlight?: string; description: string; primaryLabel: string; secondaryLabel: string };
   needsIntro: string;
   catalogHeading: { title: string; accent: string; description: string; examplesLabel: string };
   needs: { title: string; description: string }[];
