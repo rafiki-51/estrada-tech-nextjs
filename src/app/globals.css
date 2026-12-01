@@ -143,3 +143,6 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .service-card:hover, .service-card:focus-within { transform: none; }
 }
+
+/* Commercial details manage their own full-width sections and inner containers. */
+.site-main:has(> .commercial-service-page) { max-width: none; padding: 0; }
