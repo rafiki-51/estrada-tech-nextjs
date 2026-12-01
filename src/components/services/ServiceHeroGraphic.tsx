@@ -2,6 +2,23 @@ import type { ServicePageContent } from "@/types/service-page";
 import styles from "./services.module.css";
 
 export function ServiceHeroGraphic({ name }: { name: ServicePageContent["hero"]["graphic"] }) {
+  if (name === "security") {
+    return (
+      <svg className={styles.graphic} viewBox="0 0 420 340" fill="none" aria-hidden="true" focusable="false">
+        <g stroke="#689acb" strokeWidth="1.5"><path d="M112 100h40m116 0h40M112 250h40m116 0h40" /></g>
+        <path d="m210 72 58 25v75c0 51-58 84-58 84s-58-33-58-84V97Z" fill="#142d49" stroke="#8abef0" strokeWidth="2" />
+        <path d="m185 158 18 18 34-40" stroke="#a5d9ff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <g fill="#101d31" stroke="#689acb" strokeWidth="1.5"><rect x="42" y="65" width="70" height="70" rx="10" /><rect x="308" y="65" width="70" height="70" rx="10" /><rect x="42" y="215" width="70" height="70" rx="10" /><rect x="308" y="215" width="70" height="70" rx="10" /></g>
+        <g stroke="#8abef0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="77" cy="88" r="9" /><path d="M59 116c0-24 36-24 36 0" />
+          <path d="M326 115a12 12 0 0 1-2-24 20 20 0 0 1 37-5 15 15 0 0 1 4 29Z" />
+          <circle cx="68" cy="243" r="9" /><path d="m75 250 18 18m-6-6 5-5m-11-1 5-5" />
+          <path d="M326 229h32v32h-32Zm7 8h18m-18 7h14" /><circle cx="342" cy="259" r="7" /><path d="m337 266-2 10 7-4 7 4-2-10" />
+        </g>
+        <g fill="#93cfff"><circle cx="132" cy="100" r="4" /><circle cx="288" cy="100" r="4" /><circle cx="132" cy="250" r="4" /><circle cx="288" cy="250" r="4" /></g>
+      </svg>
+    );
+  }
   if (name === "ai") {
     return (
       <svg className={styles.graphic} viewBox="0 0 420 340" fill="none" aria-hidden="true" focusable="false">

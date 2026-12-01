@@ -1,6 +1,15 @@
 import type { CommercialIconName } from "@/types/service-page";
 
 const paths: Record<CommercialIconName, string> = {
+  "identity-access": "M10 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM2 17v-2a5 5 0 0 1 10 0v2M18 3l4 2v5c0 3-4 5-4 5s-4-2-4-5V5Zm-2 5 2 2 3-4",
+  "cloud-shield": "M6 14a4 4 0 0 1-1-7.8A7 7 0 0 1 18.6 6 4 4 0 0 1 18 14Zm6-4 5 2v5c0 3-5 5-5 5s-5-2-5-5v-5Zm-2 6 2 2 3-4",
+  "key-management": "M11 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0Zm-2 4 10 10 3-3-3-3-2 2m-4-4 2-2M5 7h.01",
+  certificate: "M4 2h16v15H4ZM7 6h10M7 10h7m2 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-5 2-1 4 3-2 3 2-1-4",
+  "application-shield": "M2 3h20v6M2 3v17h5M2 7h20M5 5h.01M9 5h.01m6 4 6 3v5c0 4-6 7-6 7s-6-3-6-7v-5Zm-3 7 2 2 4-5",
+  "security-review": "M4 2h12v6M4 2v19h8M7 6h5M7 10h3m10 4a5 5 0 1 1-10 0 5 5 0 0 1 10 0Zm-1 4 4 4",
+  vulnerability: "m12 2 10 18H2ZM12 8v5m0 3h.01",
+  "zero-trust": "M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM3 3h4v4H3Zm14 0h4v4h-4ZM3 17h4v4H3Zm14 0h4v4h-4ZM7 7l3 3m4 4 3 3m0-10-3 3m-4 4-3 3",
+  governance: "M5 4h14v18H5ZM9 2h6v4H9ZM8 10l1 1 2-2m2 1h3m-8 5 1 1 2-2m2 1h3",
   "ai-assistant": "M4 4h16v12H9l-5 4ZM8 8h8m-8 4h5M12 1v3",
   "ai-agent": "M8 3h8v8H8Zm4 8v4M3 19h5v4H3Zm13 0h5v4h-5ZM5.5 19v-4h13v4M11 7h2",
   "document-scan": "M8 3h7l4 4v14H8ZM15 3v5h4M11 12h5m-5 4h5M2 5V2h3M2 19v3h3",
