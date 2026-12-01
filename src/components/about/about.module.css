@@ -1,0 +1,59 @@
+﻿.page { background: #080d17; }
+.shell { width: min(1280px, calc(100% - 5rem)); margin-inline: auto; }
+.section { padding-block: 80px; }
+.page h1 { font-size: clamp(2.6rem, 4.6vw, 4.25rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.12; }
+.page h2 { font-size: clamp(2rem, 3.2vw, 3rem); font-weight: 600; line-height: 1.18; letter-spacing: -.035em; }
+.page h1 span, .page h2 span { color: #83baff; }
+.page h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
+.page p { color: #c0cee0; font-size: 1rem; line-height: 1.8; }
+.page :global(.eyebrow) { color: #83baff; font-size: .875rem; }
+.page :global(.button-primary) { background: #246fe0; }
+.page :global(.button-primary:hover) { background: #195fcb; }
+.hero { padding-block: 72px; background: #0e1929; border-bottom: 1px solid #2b3d56; }
+.page .lead { font-size: 1.2rem; max-width: 48rem; margin-top: 1.6rem; }
+.who, .approach { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4rem; }
+.prose { display: grid; gap: 1.2rem; align-content: start; }
+.collaboration { border-left: 2px solid #6195ce; padding-left: 1.25rem; }
+.purposeSection { padding-block: 64px; background: #101a2a; border-block: 1px solid #2b3d56; }
+.purpose { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; margin-top: 2.5rem; }
+.purpose article { padding: 1.6rem 0 0; border-top: 2px solid #83baff; }
+.purpose article + article { border-color: #476487; }
+.kicker { color: #a6bdd9; font-size: .8rem; letter-spacing: .08em; }
+.purpose h3 { font-size: 1.8rem; margin-block: .75rem 1rem; }
+.page .aspiration { font-size: .875rem; margin-top: .75rem; color: #a6bdd9; }
+.heading { margin-bottom: 2.5rem; }
+.values { display: grid; grid-template-columns: 1fr 1fr; gap: 0 3rem; }
+.values li { display: flex; gap: 1.2rem; padding-block: 1.7rem; border-top: 1px solid #344962; }
+.values svg { width: 32px; height: 32px; flex-shrink: 0; color: #8ec9ff; margin-top: .2rem; }
+.values p { margin-top: .65rem; }
+.philosophy { padding-block: 64px; background: #13243b; border-block: 1px solid #41628a; }
+.philosophy h2 { font-size: clamp(2.2rem, 4vw, 3.6rem); }
+.philosophyCopy { display: grid; grid-template-columns: 1fr 1.4fr; gap: 3rem; margin-top: 2rem; }
+.philosophyCopy p:first-child { color: #e1ebf8; font-size: 1.1rem; }
+.intro { margin-top: 1.5rem; }
+.pillars { display: grid; grid-template-columns: 1fr; }
+.pillars a { display: flex; gap: 1rem; align-items: center; padding: 1.1rem .5rem; border-bottom: 1px solid #344962; color: #c4daf5; font-size: 1.05rem; }
+.pillars a:hover, .pillars a:focus-visible { color: #a5d9ff; background: #101d2f; }
+.pillars svg { flex-shrink: 0; color: #83baff; }
+.founderSection { background: #0e1929; border-block: 1px solid #2b3d56; padding-block: 64px; }
+.founder { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4rem; }
+.page .role { color: #9bc8ff; margin-top: 1rem; }
+.profileLinks { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; margin-top: .5rem; }
+.contact { border: 1px solid #41628a; border-radius: 10px; background: #13243b; padding: 3rem; display: grid; grid-template-columns: 1.6fr 1fr; gap: 3rem; align-items: center; }
+.contact a { justify-self: end; }
+@media (max-width: 900px) { .who, .approach, .founder { gap: 2rem; } }
+@media (max-width: 750px) {
+ .shell { width: calc(100% - 3rem); }
+ .section { padding-block: 56px; }
+ .hero, .purposeSection, .philosophy, .founderSection { padding-block: 48px; }
+ .who, .approach, .founder, .contact, .philosophyCopy { grid-template-columns: 1fr; gap: 2rem; }
+ .contact { padding: 2rem; }
+ .contact a { justify-self: start; }
+}
+@media (max-width: 500px) {
+ .shell { width: calc(100% - 2.5rem); }
+ .purpose, .values { grid-template-columns: 1fr; }
+ .page h1 { font-size: 2.35rem; }
+ .contact { padding: 1.5rem; }
+ .contact a, .hero :global(.button-row) a { width: 100%; }
+}

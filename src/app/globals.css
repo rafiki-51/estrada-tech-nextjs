@@ -146,3 +146,11 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 
 /* Commercial details manage their own full-width sections and inner containers. */
 .site-main:has(> .commercial-service-page) { max-width: none; padding: 0; }
+
+/* Corporate About owns its section containers; existing routes keep their widths. */
+.site-main:has(> .corporate-about) { max-width: none; padding: 0; }
+/* Five navigation links need a separate row before the brand and CTA become crowded. */
+@media (min-width: 1201px) and (max-width: 1450px) {
+  .header-inner { flex-wrap: wrap; padding-block: 1.2rem; }
+  .site-nav { order: 3; width: 100%; justify-content: center; }
+}

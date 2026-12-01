@@ -1,0 +1,19 @@
+﻿.profile { max-width: 1200px; margin-inline: auto; padding-block: 48px 80px; }
+.navigation { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 3rem; color: #9ac8ff; font-size: .95rem; }
+.navigation a { text-decoration: underline; text-underline-offset: 5px; }
+.profile h1 { max-width: 1050px; font-size: clamp(2.2rem, 4.5vw, 3.8rem); font-weight: 600; line-height: 1.15; letter-spacing: -.04em; margin-bottom: 2.5rem; }
+.profile h2 { font-size: 1.7rem; font-weight: 600; margin-bottom: 1.5rem; line-height: 1.25; }
+.profile h3 { font-size: 1.3rem; font-weight: 600; margin-bottom: 1rem; }
+.profile p:not(:global(.eyebrow)) { color: #c0cee0; line-height: 1.8; font-size: 1.05rem; }
+.introduction { display: grid; grid-template-columns: 2fr 1fr; gap: 2.5rem; }
+.biography { display: grid; gap: 1.3rem; align-content: start; }
+.focus { background: #101d2f; border: 1px solid #344962; border-radius: 10px; padding: 1.5rem; align-self: start; }
+.focus h2 { font-size: 1.2rem; }
+.tags { display: flex; flex-wrap: wrap; gap: .65rem; }
+.tags li { border: 1px solid #3a4d68; color: #c5d5e9; border-radius: 6px; padding: .45rem .75rem; line-height: 1.6; font-size: .95rem; }
+.section { margin-top: 3.5rem; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.cards section { background: #101d2f; border: 1px solid #344962; border-radius: 10px; padding: 1.7rem; }
+.value { margin-top: 3.5rem; padding: 2rem; border: 1px solid #41628a; border-radius: 10px; background: #13243b; }
+@media (max-width: 850px) { .introduction { grid-template-columns: 1fr; } .cards { grid-template-columns: 1fr; } }
+@media (max-width: 500px) { .profile { padding-block: 32px 56px; } .navigation { margin-bottom: 2rem; } .value { padding: 1.5rem; } }

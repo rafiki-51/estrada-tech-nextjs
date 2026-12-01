@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 
 export function SiteHeader() {
   return (
@@ -10,6 +10,7 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Navegación principal" className="site-nav">
           <Link href="/#soluciones">Soluciones</Link>
+          <Link href="/about">Nosotros</Link>
           <Link href="/#metodologia">Cómo trabajamos</Link>
           <Link href="/projects">Proyectos</Link>
           <Link href="/contact">Contacto</Link>
