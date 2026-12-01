@@ -1,6 +1,11 @@
 import type { CommercialIconName } from "@/types/service-page";
 
 const paths: Record<CommercialIconName, string> = {
+  alternatives: "M3 3h6v6H3Zm12 0h6v6h-6ZM6 9v5h12V9m-6 5v7m-3-3 3 3 3-3",
+  feasibility: "M4 2h16v20H4ZM8 6h8M8 10h5m-5 5 3 3 6-6",
+  investment: "M2 3v18h20M6 16l4-5 4 2 6-8m-5 0h5v5M6 4h4m-2-2v4",
+  "vendor-review": "M2 3h8v8H2Zm12 0h8v8h-8ZM4 6h4m8 0h4M4 17l3 3 5-6m3 3h7m-7 4h5",
+  advisory: "M3 3h18v13H9l-6 5ZM7 7h10m-10 4h6",
   "document-folder": "M2 6h8l2 3h10v12H2ZM2 6V3h8l2 3h10v3M6 13h9m-9 4h6",
   "business-dashboard": "M2 3h20v18H2ZM2 8h20M6 17v-4m4 4v-6m4 6v-3m4 3v-5M5 5.5h.01",
   "customer-journey": "M7 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM1 14v-1a4 4 0 0 1 8 0v1m2-8h9m-3-3 3 3-3 3M7 18h10m-3-3 3 3-3 3M21 14v8",

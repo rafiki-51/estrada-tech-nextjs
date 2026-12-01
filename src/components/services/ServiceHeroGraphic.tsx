@@ -2,6 +2,19 @@ import type { ServicePageContent } from "@/types/service-page";
 import styles from "./services.module.css";
 
 export function ServiceHeroGraphic({ name }: { name: ServicePageContent["hero"]["graphic"] }) {
+  if (name === "consulting") {
+    return (
+      <svg className={styles.graphic} viewBox="0 0 420 340" fill="none" aria-hidden="true" focusable="false">
+        <g fill="#101d31" stroke="#689acb" strokeWidth="1.5"><rect x="40" y="60" width="78" height="62" rx="9" /><rect x="40" y="140" width="78" height="62" rx="9" /><rect x="40" y="220" width="78" height="62" rx="9" /></g>
+        <g stroke="#8abef0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M56 80h45m-45 15h32m-32 65h45m-45 15h32m-32 65h45m-45 15h32M118 91h25v160h-25m25-80h27m-8-8 8 8-8 8" /></g>
+        <circle cx="218" cy="171" r="48" fill="#142d49" stroke="#8abef0" strokeWidth="1.5" />
+        <path d="m238 151-10 30-30 10 10-30Z" stroke="#a5d9ff" strokeWidth="2" strokeLinejoin="round" />
+        <path d="M266 171h32m-8-8 8 8-8 8" stroke="#8abef0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="298" y="112" width="85" height="118" rx="9" fill="#101d31" stroke="#689acb" strokeWidth="1.5" />
+        <g stroke="#8abef0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M314 133h53m-53 18h39m-39 18h45m-39 23 10 10 20-23" /></g>
+      </svg>
+    );
+  }
   if (name === "transformation") {
     return (
       <svg className={styles.graphic} viewBox="0 0 420 340" fill="none" aria-hidden="true" focusable="false">
