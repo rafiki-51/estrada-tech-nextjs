@@ -154,3 +154,6 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
   .header-inner { flex-wrap: wrap; padding-block: 1.2rem; }
   .site-nav { order: 3; width: 100%; justify-content: center; }
 }
+
+/* Portfolio pages own their section backgrounds and inner containers. */
+.site-main:has(> .corporate-portfolio) { max-width: none; padding: 0; }

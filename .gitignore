@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Documentacion interna corporativa
+/PORTAFOLIO-MAESTRO.txt
+
+# Documento interno de refinamiento del portafolio
+/PORTAFOLIO-REFINAMIENTO-V1.txt
