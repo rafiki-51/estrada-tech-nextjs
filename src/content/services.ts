@@ -1,3 +1,4 @@
+import { contact } from "./contact";
 import type { Service } from "@/types/service";
 // Consultation areas: execution capacity must be validated before promising deliverables.
 export const services: readonly Service[] = [
@@ -8,4 +9,4 @@ export const services: readonly Service[] = [
     { id: "transformation", slug: "digital-transformation", name: "Digital Transformation", summary: "Conectá procesos y modernizá sistemas para facilitar la operación de tu empresa.", topics: ["Digitalización de procesos", "Modernización de sistemas", "Integración operativa"], icon: "flow", order: 5, capabilityStatus: "pending-validation", published: true, detailPageEnabled: true },
     { id: "consulting", slug: "technology-consulting", name: "Technology Consulting", summary: "Evaluá alternativas y definí una ruta tecnológica con criterios claros.", topics: ["Arquitectura de soluciones", "Factibilidad técnica", "Planificación tecnológica"], icon: "compass", order: 6, capabilityStatus: "pending-validation", published: true, detailPageEnabled: true },
 ];
-export function serviceInquiry(name: string) { return `mailto:rafael.estrada@estradatechsolutions.com?subject=${encodeURIComponent(`Consulta sobre ${name}`)}`; }
+export function serviceInquiry(name: string) { return `${contact.emailHref}?subject=${encodeURIComponent(`Consulta sobre ${name}`)}`; }

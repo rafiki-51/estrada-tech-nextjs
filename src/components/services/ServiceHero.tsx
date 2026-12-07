@@ -1,3 +1,4 @@
+import { contactHref } from "@/lib/contact/navigation";
 import Link from "next/link";
 import type { Service } from "@/types/service";
 import type { ServicePageContent } from "@/types/service-page";
@@ -14,7 +15,7 @@ export function ServiceHero({ service, hero }: { service: Service; hero: Service
         </nav>
         <div className={styles.heroGrid}>
           <div><p className="eyebrow">{service.name}</p><h1 id="service-title">{highlightAt >= 0 && hero.highlight ? <>{hero.title.slice(0, highlightAt)}<span className={styles.titleAccent}>{hero.highlight}</span>{hero.title.slice(highlightAt + hero.highlight.length)}</> : hero.title}</h1><p className={styles.lead}>{hero.description}</p>
-            <div className="button-row"><Link href="/contact" className="button button-primary">{hero.primaryLabel}</Link><Link href="#catalogo" className="button button-secondary">{hero.secondaryLabel}</Link></div>
+            <div className="button-row"><Link href={contactHref({ service: service.slug, source: "service" })} className="button button-primary">{hero.primaryLabel}</Link><Link href="#catalogo" className="button button-secondary">{hero.secondaryLabel}</Link></div>
           </div>
           <ServiceHeroGraphic name={hero.graphic} />
         </div>

@@ -26,7 +26,7 @@ export function ServicePage({ service, content }: { service: Service; content: S
         </div>
       </section>
       <ServiceProcessSection items={content.process} />
-      <ServiceContactSection contact={content.contact} />
+      <ServiceContactSection contact={content.contact} serviceSlug={service.slug} />
     </div>
   );
 }

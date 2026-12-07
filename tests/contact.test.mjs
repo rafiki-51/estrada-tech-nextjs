@@ -1,0 +1,188 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const nodeRequire = createRequire(import.meta.url);
+
+function sourceLoader({ env = { NODE_ENV: "development" }, react = React, query = "" } = {}) {
+  const cache = new Map();
+  function load(filename) {
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const record = { exports: {} };
+    cache.set(filename, record);
+    const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText;
+    function requireSource(name) {
+      if (name === "server-only") return {};
+      if (name === "react") return react;
+      if (name === "next/link") return function LinkStub({ children, ...props }) { return React.createElement("a", props, children); };
+      if (name === "next/navigation") return { useSearchParams: () => new URLSearchParams(query) };
+      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      if (!name.startsWith("@/") && !name.startsWith(".")) return nodeRequire(name);
+      const base = name.startsWith("@/") ? path.resolve("src", name.slice(2)) : path.resolve(path.dirname(filename), name);
+      const target = [base, `${base}.ts`, `${base}.tsx`].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
+      assert.ok(target, `Missing source module: ${name}`);
+      return load(target);
+    }
+    const forbidden = () => { throw new Error("Unexpected transmission, persistence or logging"); };
+    vm.runInNewContext(source, {
+      module: record, exports: record.exports, require: requireSource, process: { env }, URLSearchParams,
+      fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
+      localStorage: { setItem: forbidden }, sessionStorage: { setItem: forbidden },
+      console: { log: forbidden, info: forbidden, warn: forbidden, error: forbidden },
+    });
+    return record.exports;
+  }
+  return relative => load(path.resolve(relative));
+}
+
+const valid = {
+  name: "María José 李", email: "persona@example.com", company: "Organización de ejemplo",
+  service: "software-engineering", description: "Necesitamos organizar las solicitudes de nuestro equipo.", consent: true,
+};
+const load = sourceLoader();
+const { contactSchema } = load("src/lib/contact/schema.ts");
+const { parseContactContext, contactHref, contactServiceOptions } = load("src/lib/contact/navigation.ts");
+
+test("contact schema accepts Unicode and every authorized service, including orientation", () => {
+  assert.equal(contactServiceOptions.length, 7);
+  assert.equal(contactServiceOptions.map(option => option.label).join("|"),
+    "Software Engineering|Cloud Solutions|AI & Automation|Cybersecurity|Digital Transformation|Technology Consulting|Necesito orientación / No estoy seguro");
+  for (const option of contactServiceOptions) assert.ok(contactSchema.safeParse({ ...valid, service: option.value }).success);
+  assert.ok(contactSchema.safeParse({ ...valid, company: "" }).success);
+  assert.equal(contactSchema.parse({ ...valid, name: "  María 李  " }).name, "María 李");
+});
+
+test("contact schema enforces required fields and exact Unicode length boundaries", () => {
+  for (const field of ["name", "email", "service", "description"]) assert.equal(contactSchema.safeParse({ ...valid, [field]: "" }).success, false);
+  for (const [field, max] of [["name", 120], ["company", 160], ["description", 4000]]) {
+    assert.ok(contactSchema.safeParse({ ...valid, [field]: "𠮷".repeat(max) }).success);
+    assert.equal(contactSchema.safeParse({ ...valid, [field]: "𠮷".repeat(max + 1) }).success, false);
+  }
+  assert.ok(contactSchema.safeParse({ ...valid, description: "á".repeat(20) }).success);
+  assert.equal(contactSchema.safeParse({ ...valid, description: "á".repeat(19) }).success, false);
+  for (const email of ["incorrecto", "a@", "a@example.com\r\nBcc:other@example.com", `${"a".repeat(250)}@example.com`]) {
+    assert.equal(contactSchema.safeParse({ ...valid, email }).success, false);
+  }
+  const email254 = `${"a".repeat(64)}@${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(57)}.com`;
+  assert.equal(email254.length, 254);
+  assert.ok(contactSchema.safeParse({ ...valid, email: email254 }).success);
+  assert.equal(contactSchema.safeParse({ ...valid, email: `x${email254}` }).success, false);
+  assert.equal(contactSchema.safeParse({ ...valid, consent: false }).success, false);
+  assert.equal(contactSchema.safeParse({ ...valid, service: "unknown" }).success, false);
+  assert.equal(contactSchema.safeParse({ ...valid, unapproved: "data" }).success, false);
+});
+
+test("navigation accepts only unique allowlisted context and never includes project or personal data", () => {
+  const parsed = parseContactContext(new URLSearchParams("service=cloud-solutions&source=service&email=discard&project=rafapet"));
+  assert.equal(JSON.stringify(parsed), JSON.stringify({ service: "cloud-solutions", source: "service" }));
+  for (const query of ["", "service=unknown", "service=orientation&service=orientation", "service=cloud-solutions&service=software-engineering"]) {
+    assert.equal(parseContactContext(new URLSearchParams(query)).service, undefined);
+  }
+  for (const query of ["source=unknown", "source=service&source=service"]) {
+    assert.equal(parseContactContext(new URLSearchParams(query)).source, undefined);
+  }
+  assert.equal(contactHref(parsed), "/contact?service=cloud-solutions&source=service");
+  assert.equal(contactHref({ source: "portfolio" }), "/contact?source=portfolio");
+  assert.equal(contactHref({ service: "unknown" }), "/contact");
+});
+
+test("contact review is independent and unavailable in production or Vercel previews", async () => {
+  for (const env of [
+    {}, { NODE_ENV: "production" }, { NODE_ENV: "test" },
+    { NODE_ENV: "development", VERCEL: "1" },
+    { NODE_ENV: "development", VERCEL_ENV: "preview" },
+    { NODE_ENV: "development", VERCEL: "" },
+    { NODE_ENV: "development", VERCEL_ENV: "" },
+    { NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "production" },
+  ]) {
+    const loadEnv = sourceLoader({ env });
+    assert.equal(loadEnv("src/lib/contact/availability.ts").isContactReviewAvailable(), false);
+    const page = loadEnv("src/app/contact/page.tsx");
+    const html = renderToStaticMarkup(await page.default());
+    assert.ok(!html.includes('role="form"'));
+    assert.ok(!html.includes('id="contact-consent"'));
+    assert.ok(!html.includes("Validar campos"));
+    assert.ok(html.includes("mailto:rafael.estrada@estradatechsolutions.com"));
+    assert.ok(html.includes("linkedin.com/in/"));
+    assert.equal(page.metadata.alternates.canonical, "https://estradatechsolutions.com/contact");
+    assert.ok(page.metadata.openGraph && page.metadata.twitter);
+  }
+  assert.equal(load("src/lib/contact/availability.ts").isContactReviewAvailable(), true);
+});
+
+test("SSR review has no native submission mechanism, even before hydration or without JavaScript", () => {
+  const { ContactForm } = load("src/components/contact/ContactForm.tsx");
+  const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} }));
+  assert.ok(html.includes('role="form"'));
+  assert.ok(!/<form\b/i.test(html));
+  assert.ok(!/\b(?:action|formaction|formmethod)=/i.test(html));
+  assert.ok(!/<(?:input|select|textarea)\b[^>]*\b(?:name|form)=/i.test(html));
+  assert.ok(!/<button\b[^>]*type="submit"/i.test(html));
+  assert.ok(html.includes('type="button"'));
+  assert.ok(!/<input\b[^>]*type="checkbox"[^>]*checked/i.test(html));
+  assert.ok(html.includes('<option value="" selected="">'));
+  assert.ok(html.includes("datos ficticios"));
+  assert.ok(html.includes("no envían datos"));
+});
+
+// Unit-level hook harness: exercises the real handlers without browser automation.
+function formHarness(context = {}) {
+  const slots = [], effects = [];
+  let cursor = 0;
+  const hooks = {
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
+      return [slots[index], value => { slots[index] = typeof value === "function" ? value(slots[index]) : value; }];
+    },
+    useRef() { const index = cursor++; return slots[index] ??= { current: { focus() {} } }; },
+    useEffect(effect) { effects.push(effect); },
+  };
+  const { ContactForm } = sourceLoader({ react: hooks })("src/components/contact/ContactForm.tsx");
+  function render(nextContext = context) {
+    cursor = 0;
+    const tree = ContactForm({ context: nextContext });
+    for (const effect of effects.splice(0)) effect();
+    return tree;
+  }
+  return { render };
+}
+function elements(tree, predicate) {
+  if (!tree || typeof tree !== "object") return [];
+  if (Array.isArray(tree)) return tree.flatMap(item => elements(item, predicate));
+  return [...(predicate(tree) ? [tree] : []), ...elements(tree.props?.children, predicate)];
+}
+const byId = (tree, id) => elements(tree, element => element.props?.id === id)[0];
+
+test("manual edits survive context changes and validation only reports local results", () => {
+  const harness = formHarness({ service: "cloud-solutions", source: "service" });
+  let tree = harness.render();
+  assert.equal(byId(tree, "contact-service").props.value, "cloud-solutions");
+  byId(tree, "contact-service").props.onChange({ target: { value: "technology-consulting" } });
+  tree = harness.render({ service: "software-engineering" });
+  assert.equal(byId(tree, "contact-service").props.value, "technology-consulting");
+  for (const field of ["name", "email", "company", "description"]) {
+    byId(tree, `contact-${field}`).props.onChange({ target: { value: valid[field] } });
+  }
+  byId(tree, "contact-consent").props.onChange({ target: { checked: true } });
+  tree = harness.render();
+  elements(tree, element => element.type === "button")[0].props.onClick();
+  tree = harness.render();
+  assert.ok(elements(tree, element => element.props?.role === "status")[0].props.children.includes("no fueron enviados ni almacenados"));
+  assert.equal(byId(tree, "contact-name").props.value, valid.name);
+  byId(tree, "contact-email").props.onChange({ target: { value: "incorrecto" } });
+  tree = harness.render();
+  elements(tree, element => element.type === "button")[0].props.onClick();
+  tree = harness.render();
+  assert.equal(byId(tree, "contact-email").props["aria-invalid"], true);
+  assert.equal(byId(tree, "contact-name").props.value, valid.name);
+  assert.equal(byId(tree, "contact-description").props.value, valid.description);
+});

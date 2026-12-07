@@ -15,7 +15,7 @@ export function SiteHeader() {
           <Link href="/projects">Proyectos</Link>
           <Link href="/contact">Contacto</Link>
         </nav>
-        <Link href="/#conversemos" className="button button-primary header-cta">
+        <Link href="/contact" className="button button-primary header-cta">
           <span className="header-cta-desktop">Hablemos de tu proyecto</span>
           <span className="header-cta-compact">Conversemos</span>
         </Link>
