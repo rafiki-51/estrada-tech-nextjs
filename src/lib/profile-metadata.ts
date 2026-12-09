@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import type { ProfileLocale } from "@/types/founder-profile";
+import { pageAlternates, siteUrl } from "@/lib/site-metadata";
 
 export function getProfileMetadata(locale: ProfileLocale): Metadata {
   const english = locale === "en";
@@ -7,10 +8,11 @@ export function getProfileMetadata(locale: ProfileLocale): Metadata {
   const description = english
     ? "Rafael Estrada's professional profile: IAM, cloud security, cryptographic keys, digital certificates, software development and automation."
     : "Perfil profesional de Rafael Estrada: IAM, seguridad cloud, claves criptográficas, certificados digitales, desarrollo y automatización.";
-  const canonical = `https://estradatechsolutions.com/${english ? "en-profile" : "professional-profile"}`;
+  const pathname = `/${english ? "en-profile" : "professional-profile"}`;
+  const canonical = siteUrl(pathname);
   return {
     title, description,
-    alternates: { canonical, languages: { es: "https://estradatechsolutions.com/professional-profile", en: "https://estradatechsolutions.com/en-profile" } },
+    alternates: pageAlternates(pathname, { es: "/professional-profile", en: "/en-profile" }),
     openGraph: { title: `${title} | Estrada Engineering`, description, url: canonical, siteName: "Estrada Engineering", type: "profile", locale: english ? "en_US" : "es_CR", alternateLocale: english ? ["es_CR"] : ["en_US"] },
     twitter: { card: "summary", title: `${title} | Estrada Engineering`, description },
   };

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { pageAlternates, siteUrl } from "@/lib/site-metadata";
 import { getEnabledServicePages, getServicePage } from "@/content/service-pages";
 import { ServicePage } from "@/components/services/ServicePage";
 
@@ -15,11 +16,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!page) notFound();
   const { service, content } = page;
   const title = `${content.seo.title} | Estrada Engineering`;
-  const url = `https://estradatechsolutions.com/services/${service.slug}`;
+  const url = siteUrl(`/services/${service.slug}`);
   return {
     title: content.seo.title,
     description: content.seo.description,
-    alternates: { canonical: url },
+    alternates: pageAlternates(`/services/${service.slug}`),
     openGraph: { title, description: content.seo.description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website" },
     twitter: { card: "summary", title, description: content.seo.description },
   };

@@ -45,3 +45,13 @@ next-env.d.ts
 
 # Documento interno de refinamiento del portafolio
 /PORTAFOLIO-REFINAMIENTO-V1.txt
+
+# Generated application profiles, isolated Next output and process lock
+/.app-build/
+/.app-build.lock/
+/.app-next/
+
+# Bitacora interna de migracion y respaldos DNS locales
+/MIGRACION-GCP.md
+/estradatechsolutions.com.txt
+/estradatechsolutions.com7dic2026.txt

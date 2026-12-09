@@ -7,10 +7,12 @@ import { createRequire } from "node:module";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { resolveConfig } from "../scripts/app-config.mjs";
+import { localReview, localPublic, production } from "./config-fixtures.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
-function sourceLoader({ env = { NODE_ENV: "development" }, react = React, query = "" } = {}) {
+function sourceLoader({ env = localReview, react = React, query = "" } = {}) {
   const cache = new Map();
   function load(filename) {
     if (cache.has(filename)) return cache.get(filename).exports;
@@ -21,6 +23,7 @@ function sourceLoader({ env = { NODE_ENV: "development" }, react = React, query 
     }).outputText;
     function requireSource(name) {
       if (name === "server-only") return {};
+      if (name === "@/lib/app-config") return { appConfig: resolveConfig(env) };
       if (name === "react") return react;
       if (name === "next/link") return function LinkStub({ children, ...props }) { return React.createElement("a", props, children); };
       if (name === "next/navigation") return { useSearchParams: () => new URLSearchParams(query) };
@@ -33,7 +36,7 @@ function sourceLoader({ env = { NODE_ENV: "development" }, react = React, query 
     }
     const forbidden = () => { throw new Error("Unexpected transmission, persistence or logging"); };
     vm.runInNewContext(source, {
-      module: record, exports: record.exports, require: requireSource, process: { env }, URLSearchParams,
+      module: record, exports: record.exports, require: requireSource, process: { env }, URLSearchParams, URL,
       fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
       localStorage: { setItem: forbidden }, sessionStorage: { setItem: forbidden },
       console: { log: forbidden, info: forbidden, warn: forbidden, error: forbidden },
@@ -96,11 +99,8 @@ test("navigation accepts only unique allowlisted context and never includes proj
 
 test("contact review is independent and unavailable in production or Vercel previews", async () => {
   for (const env of [
-    {}, { NODE_ENV: "production" }, { NODE_ENV: "test" },
-    { NODE_ENV: "development", VERCEL: "1" },
-    { NODE_ENV: "development", VERCEL_ENV: "preview" },
-    { NODE_ENV: "development", VERCEL: "" },
-    { NODE_ENV: "development", VERCEL_ENV: "" },
+    localPublic, production,
+    { NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "preview", VERCEL_URL: "preview.example.com" },
     { NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "production" },
   ]) {
     const loadEnv = sourceLoader({ env });
@@ -112,7 +112,7 @@ test("contact review is independent and unavailable in production or Vercel prev
     assert.ok(!html.includes("Validar campos"));
     assert.ok(html.includes("mailto:rafael.estrada@estradatechsolutions.com"));
     assert.ok(html.includes("linkedin.com/in/"));
-    assert.equal(page.metadata.alternates.canonical, "https://estradatechsolutions.com/contact");
+    assert.equal(page.metadata.alternates?.canonical, resolveConfig(env).indexable ? "https://estradatechsolutions.com/contact" : undefined);
     assert.ok(page.metadata.openGraph && page.metadata.twitter);
   }
   assert.equal(load("src/lib/contact/availability.ts").isContactReviewAvailable(), true);

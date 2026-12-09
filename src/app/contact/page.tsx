@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { pageAlternates, siteUrl } from "@/lib/site-metadata";
 import { ContactHero } from "@/components/contact/ContactHero";
 import { ContactChannels } from "@/components/contact/ContactChannels";
 import { ContactNextSteps } from "@/components/contact/ContactNextSteps";
@@ -8,9 +9,9 @@ import styles from "@/components/contact/contact.module.css";
 
 const title = "Contacto";
 const description = "Conversemos sobre las necesidades tecnológicas de tu empresa. Contactá a Estrada Engineering por correo corporativo o LinkedIn.";
-const url = "https://estradatechsolutions.com/contact";
+const url = siteUrl("/contact");
 export const metadata: Metadata = {
-  title, description, alternates: { canonical: url },
+  title, description, alternates: pageAlternates("/contact"),
   openGraph: { title: "Contacto | Estrada Engineering", description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website" },
   twitter: { card: "summary", title: "Contacto | Estrada Engineering", description },
 };

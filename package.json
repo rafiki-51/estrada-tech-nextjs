@@ -3,9 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/app.mjs dev",
+    "build": "node scripts/app.mjs build",
+    "build:public": "node scripts/app.mjs build --env=local --profile=public --origin=http://127.0.0.1:3000",
+    "build:review": "node scripts/app.mjs build --env=local --profile=review --origin=http://127.0.0.1:3000",
+    "start": "node scripts/app.mjs start",
+    "test": "node --test tests/*.test.mjs",
     "lint": "eslint"
   },
   "dependencies": {

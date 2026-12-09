@@ -4,6 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import ts from "typescript";
+import { resolveConfig } from "../scripts/app-config.mjs";
+import { localReview, localPublic, production } from "./config-fixtures.mjs";
 
 // Load the real server selectors with isolated environments, without changing
 // the application process or enabling server-only imports in client code.
@@ -18,6 +20,8 @@ function loadSelectors(env) {
     }).outputText;
     const requireSource = name => {
       if (name === 'server-only') return {};
+      if (name === '@/lib/app-config') return { appConfig: resolveConfig(env) };
+      if (name === '@build/content') return { projects: resolveConfig(env).profile === 'review' ? load(path.resolve('src/content/project-candidates.ts')).projectCandidates : [] };
       const target = name.startsWith('@/')
         ? path.resolve('src', name.slice(2))
         : path.resolve(path.dirname(filename), name);
@@ -30,7 +34,7 @@ function loadSelectors(env) {
 }
 
 test('local development exposes only the nine selected candidates', () => {
-  const selectors = loadSelectors({ NODE_ENV: 'development' });
+  const selectors = loadSelectors(localReview);
   const projects = selectors.getVisibleProjects();
   assert.equal(projects.length, 9);
   assert.equal(new Set(projects.map(project => project.slug)).size, 9);
@@ -52,11 +56,9 @@ test('local development exposes only the nine selected candidates', () => {
 
 test('production and Vercel environments never expose unauthorized candidates', () => {
   for (const env of [
-    { NODE_ENV: 'production' },
-    { NODE_ENV: 'production', VERCEL: '1', VERCEL_ENV: 'preview' },
-    { NODE_ENV: 'development', VERCEL: '1' },
-    { NODE_ENV: 'development', VERCEL_ENV: 'preview' },
-    { NODE_ENV: 'test' },
+    localPublic, production,
+    { NODE_ENV: 'production', VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_URL: 'preview.example.com' },
+    { NODE_ENV: 'development', VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_URL: 'preview.example.com' },
   ]) {
     const selectors = loadSelectors(env);
     assert.equal(selectors.isLocalProjectReview(), false);
@@ -72,7 +74,7 @@ test('category filtering preserves the approved groups and the empty state', () 
   }).outputText;
   const record = { exports: {} };
   vm.runInNewContext(source, { module: record, exports: record.exports });
-  const projects = loadSelectors({ NODE_ENV: 'development' }).getVisibleProjects();
+  const projects = loadSelectors(localReview).getVisibleProjects();
   const filter = record.exports.filterProjectCards;
   assert.equal(filter(projects, 'all').length, 9);
   assert.equal(filter(projects, 'digital-products').length, 3);
@@ -83,7 +85,7 @@ test('category filtering preserves the approved groups and the empty state', () 
 });
 
 test('refined candidates have complete modules, valid diagrams and unchanged authorization', () => {
-  const projects = loadSelectors({ NODE_ENV: 'development' }).getVisibleProjects();
+  const projects = loadSelectors(localReview).getVisibleProjects();
   for (const project of projects) {
     assert.equal(project.publication, 'draft');
     assert.notEqual(project.summary, project.details.context);

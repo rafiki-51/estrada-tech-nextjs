@@ -1,9 +1,10 @@
 import "server-only";
-import { projects } from "@/content/projects";
+import { projects } from "@build/content";
+import { appConfig } from "@/lib/app-config";
 import type { Project, ProjectCardData } from "@/types/project";
-// Next replaces NODE_ENV for production builds. Vercel can never enable review.
+// Kept as a compatibility name for existing presentation components.
 export function isLocalProjectReview() {
-  return process.env.NODE_ENV === "development" && !process.env.VERCEL && !process.env.VERCEL_ENV;
+  return appConfig.profile === "review";
 }
 export function getPublishedProjects() {
   return projects.filter(project => project.publication === "published" && project.selection !== "excluded");
