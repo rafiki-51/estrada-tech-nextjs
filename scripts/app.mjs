@@ -5,6 +5,8 @@ import { spawn, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { resolveConfig, assertCoherent } from "./app-config.mjs";
+import { validateArtifact, createReady } from "./artifact-validation.mjs";
+import { verifyContext } from "./container-context.mjs";
 
 const require = createRequire(import.meta.url);
 const { loadEnvConfig } = require("@next/env");
@@ -71,7 +73,6 @@ try {
   }
   if (command === "start") {
     const manifest = read("manifest.json");
-    const ready = read("ready.json");
     if (manifest.appEnv === "local") {
       process.env.APP_ENV ??= manifest.appEnv;
       process.env.APP_BUILD_PROFILE ??= manifest.profile;
@@ -79,12 +80,14 @@ try {
     }
     const config = resolveConfig(process.env);
     assertCoherent(manifest, config);
-    if (ready.artifactId !== manifest.artifactId || !fs.existsSync(path.join(output, "BUILD_ID"))) throw new Error("Build incompleto o manifiesto incompatible");
+    validateArtifact(root, process.env);
     const host = args.host ?? (config.appEnv === "local" ? "127.0.0.1" : "0.0.0.0");
     if (!["127.0.0.1", "0.0.0.0"].includes(host) || (config.appEnv === "local" && host !== "127.0.0.1")) throw new Error("Host incompatible; local solo admite loopback");
     await runNext(["start", "--hostname", host, "--port", args.port ?? process.env.PORT ?? "3000"]);
   } else {
     const config = resolveConfig(process.env);
+    const context = process.env.APP_CONTAINER_BUILD === "1" ? verifyContext(root, { dependencies: true, applicationLock: true }) : undefined;
+    if (context) assertCoherent(context.config, config);
     if (command === "dev" && config.appEnv !== "local") throw new Error("next dev solo se admite para APP_ENV=local");
     // Both paths are fixed children of this workspace; never delete caller-supplied paths.
     removeGenerated(generated);
@@ -101,15 +104,17 @@ try {
     }
     // No public projects are editorially approved. Public builds do not even read the private inventory.
     let revision = "unknown";
-    try { revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* source archives need not include .git */ }
+    if (context) revision = context.provenance.baseCommit;
+    else try { revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* source archives need not include .git */ }
     const { createHash } = await import("node:crypto");
-    const artifactId = createHash("sha256").update(JSON.stringify({ config, revision, projects })).digest("hex");
-    const manifest = { ...config, revision, artifactId };
+    const provenance = context ? { ...context.provenance, contextDigest: context.contextDigest } : undefined;
+    const artifactId = createHash("sha256").update(JSON.stringify({ config, revision, projects, provenance })).digest("hex");
+    const manifest = { ...config, revision, artifactId, ...(provenance ? { provenance } : {}) };
     fs.writeFileSync(path.join(generated, "manifest.json"), JSON.stringify(manifest, null, 2));
-    fs.writeFileSync(path.join(generated, "config.ts"), `import "server-only";\nexport const appConfig: { schemaVersion: number; appEnv: "local" | "dev" | "prd"; profile: "review" | "public"; origin: string; indexable: boolean; vercel: boolean; revision: string; artifactId: string } = ${JSON.stringify(manifest)};\n`);
+    fs.writeFileSync(path.join(generated, "config.ts"), `import "server-only";\nexport const appConfig: { schemaVersion: number; appEnv: "local" | "dev" | "prd"; profile: "review" | "public"; origin: string; indexable: boolean; vercel: boolean; revision: string; artifactId: string } = ${JSON.stringify({ ...config, revision, artifactId })};\n`);
     fs.writeFileSync(path.join(generated, "content.ts"), `import "server-only";\nimport type { Project } from "@/types/project";\nexport const projects: readonly Project[] = ${JSON.stringify(projects)};\n`);
     await runNext(command === "dev" ? ["dev", "--hostname", "127.0.0.1", "--port", args.port ?? "3000"] : ["build"]);
-    if (command === "build" && !stopping) fs.writeFileSync(path.join(generated, "ready.json"), JSON.stringify({ artifactId }));
+    if (command === "build" && !stopping) fs.writeFileSync(path.join(generated, "ready.json"), JSON.stringify(createReady(root, manifest)));
   }
 } catch (error) {
   console.error(error.message);

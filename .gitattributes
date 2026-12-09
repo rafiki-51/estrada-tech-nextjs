@@ -1,0 +1,7 @@
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+scripts/container-*.mjs text eol=lf
+scripts/prepare-container-context.mjs text eol=lf
+scripts/artifact-validation.mjs text eol=lf
+scripts/inspect-runtime-artifact.mjs text eol=lf
+tests/container-*.test.mjs text eol=lf

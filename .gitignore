@@ -55,3 +55,7 @@ next-env.d.ts
 /MIGRACION-GCP.md
 /estradatechsolutions.com.txt
 /estradatechsolutions.com7dic2026.txt
+
+# Contextos y evidencias locales de containerizacion
+/.container-context/
+/.container-evidence/
