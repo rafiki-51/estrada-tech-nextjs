@@ -1,5 +1,5 @@
 # Decision A: the administrative root owns repository lifecycle and future IAM.
-# No repository IAM grants: existing inherited project permissions still apply.
+# Repository-scoped deployer/publisher IAM is additive and declared in iam.tf.
 resource "google_artifact_registry_repository" "docker" {
   project         = google_project.dev.project_id
   location        = var.region

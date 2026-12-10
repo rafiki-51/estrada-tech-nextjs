@@ -1,4 +1,4 @@
-# Five adopted APIs and the explicitly approved Artifact Registry API.
+# Five adopted APIs plus the approved Artifact Registry and Cloud Run APIs.
 # Keep service management explicit; do not manage default APIs in bulk.
 resource "google_project_service" "resource_manager" {
   project            = google_project.dev.project_id
@@ -43,6 +43,14 @@ resource "google_project_service" "cloud_billing" {
 resource "google_project_service" "artifact_registry" {
   project            = google_project.dev.project_id
   service            = "artifactregistry.googleapis.com"
+  disable_on_destroy = false
+  deletion_policy    = "PREVENT"
+  lifecycle { prevent_destroy = true }
+}
+
+resource "google_project_service" "cloud_run" {
+  project            = google_project.dev.project_id
+  service            = "run.googleapis.com"
   disable_on_destroy = false
   deletion_policy    = "PREVENT"
   lifecycle { prevent_destroy = true }

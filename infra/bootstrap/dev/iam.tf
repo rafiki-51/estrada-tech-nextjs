@@ -22,3 +22,50 @@ resource "google_project_iam_member" "terraform_service_usage" {
   member  = google_service_account.terraform.member
   lifecycle { prevent_destroy = true }
 }
+
+# Project scope is required for initial service creation. No Run IAM admin.
+resource "google_project_iam_member" "terraform_cloud_run_developer" {
+  project = google_project.dev.project_id
+  role    = "roles/run.developer"
+  member  = google_service_account.terraform.member
+  lifecycle { prevent_destroy = true }
+  depends_on = [google_project_service.cloud_run]
+}
+
+# actAs only on the unprivileged runtime SA; not Token Creator.
+resource "google_service_account_iam_member" "terraform_runtime_user" {
+  service_account_id = google_service_account.cloudrun_runtime.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = google_service_account.terraform.member
+  lifecycle { prevent_destroy = true }
+}
+
+resource "google_artifact_registry_repository_iam_member" "terraform_image_reader" {
+  project    = google_artifact_registry_repository.docker.project
+  location   = google_artifact_registry_repository.docker.location
+  repository = google_artifact_registry_repository.docker.repository_id
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.terraform.member
+  lifecycle { prevent_destroy = true }
+}
+
+resource "google_artifact_registry_repository_iam_member" "publisher_image_writer" {
+  project    = google_artifact_registry_repository.docker.project
+  location   = google_artifact_registry_repository.docker.location
+  repository = google_artifact_registry_repository.docker.repository_id
+  role       = "roles/artifactregistry.writer"
+  member     = google_service_account.image_publisher.member
+  lifecycle { prevent_destroy = true }
+}
+
+# Reuse the privately confirmed owner input; no personal identity in source.
+resource "google_service_account_iam_member" "operator_publisher_token_creator" {
+  service_account_id = google_service_account.image_publisher.name
+  role               = "roles/iam.serviceAccountTokenCreator"
+  member             = var.operator_member
+  lifecycle { prevent_destroy = true }
+}
+
+# Runtime has no roles. Cloud Run's Google-managed service agent pulls images
+# in the same project through its service role; do not grant that role here.
+# Owner run.invoker is deferred until the operational service exists.
