@@ -59,3 +59,42 @@ next-env.d.ts
 # Contextos y evidencias locales de containerizacion
 /.container-context/
 /.container-evidence/
+
+# Terraform local state, caches, plans and private inputs (infra only)
+/infra/**/.terraform/
+/infra/**/.terraform.tfstate.lock.info
+/infra/**/*.tfstate
+/infra/**/*.tfstate.*
+/infra/**/*.tfplan
+/infra/**/*.tfplan.*
+/infra/**/*.plan
+/infra/**/*.plan.*
+/infra/**/tfplan
+/infra/**/plan.out
+/infra/**/plan.json
+/infra/**/override.tf
+/infra/**/override.tf.json
+/infra/**/*_override.tf
+/infra/**/*_override.tf.json
+/infra/**/plans/
+/infra/**/backups/
+/infra/**/crash.log
+/infra/**/crash.*.log
+/infra/**/terraform.log
+/infra/**/*.tfvars
+/infra/**/*.tfvars.json
+/infra/**/*.local.hcl
+/infra/**/.terraformrc
+/infra/**/terraform.rc
+/infra/**/credentials.tfrc.json
+/infra/**/credentials/
+/infra/**/secrets/
+/infra/**/application_default_credentials.json
+/infra/**/credentials*.json
+/infra/**/service-account*.json
+/infra/**/service_account*.json
+/infra/**/*.key
+/infra/**/*.p12
+/infra/**/*.pfx
+# Provider lock files are source-controlled, not state or credentials.
+!/infra/**/.terraform.lock.hcl
