@@ -60,6 +60,8 @@ for (const layerName of image.Layers) {
   for (const entry of tarEntries(layer)) {
     inspectedEntries++; inspectedBytes += entry.content.length;
     assert.ok(!forbiddenPath.test(entry.name), "Archivo excluido presente en una capa de imagen");
+    assert.ok(!/^(?:usr\/local\/lib\/node_modules\/(?:npm|corepack)(?:\/|$)|opt\/yarn[^/]*(?:\/|$)|usr\/local\/bin\/(?:npm|npx|yarn|yarnpkg|corepack)$)/.test(entry.name), "Gestor de paquetes presente en capa final o ancestral");
+    if (["0", "7"].includes(entry.type)) assert.ok(!/^var\/(?:lib\/apt\/lists|cache\/apt\/archives)\/.+/.test(entry.name), "Caché APT presente en capa final o ancestral");
     if (profile === "public") for (const marker of markers) assert.ok(!entry.content.includes(marker), "Contenido privado en una capa de imagen");
     const basename = path.posix.basename(entry.name);
     const directory = path.posix.dirname(entry.name);
@@ -94,12 +96,38 @@ for (const [name, entry] of merged) {
 }
 const nodeUser = merged.get("etc/passwd").content.toString("utf8").split("\n").find(line => line.startsWith("node:"));
 assert.equal(nodeUser.split(":")[2], "1000"); assert.equal(nodeUser.split(":")[3], "1000");
+assert.ok(merged.get("var/lib/dpkg/status")?.content.length, "Metadatos Debian ausentes: cobertura de scanner incompleta");
+const debianVersions = {};
+const debianStatus = merged.get("var/lib/dpkg/status").content.toString("utf8");
+const expectedDebian = {
+  libc6: "2.36-9+deb12u15", "libc-bin": "2.36-9+deb12u15",
+  bsdutils: "1:2.38.1-5+deb12u4",
+  ...Object.fromEntries(["util-linux", "util-linux-extra", "mount", "libblkid1", "libmount1", "libsmartcols1", "libuuid1"].map(name => [name, "2.38.1-5+deb12u4"])),
+  ...Object.fromEntries(["libpam0g", "libpam-modules", "libpam-modules-bin", "libpam-runtime"].map(name => [name, "1.5.2-6+deb12u3"])),
+  zlib1g: "1:1.2.13.dfsg-1+deb12u1",
+};
+for (const [name, expected] of Object.entries(expectedDebian)) {
+  const paragraph = debianStatus.split(/\n\n/).find(value => value.startsWith(`Package: ${name}\n`));
+  debianVersions[name] = paragraph?.match(/^Version: (.+)$/m)?.[1];
+  assert.equal(debianVersions[name], expected, `Versión Debian inesperada: ${name}`);
+}
+// Official slim images can use Node's embedded CA store without a Debian bundle.
+// The runtime regression must also verify tls.rootCertificates is nonempty.
+assert.ok(merged.get("usr/local/bin/node")?.content.length, "Runtime Node ausente");
+const versions = {};
+for (const [name, expected] of Object.entries({ next: "16.5.1", react: "19.2.4", "react-dom": "19.2.4", sharp: "0.35.6" })) {
+  versions[name] = JSON.parse(read(`node_modules/${name}/package.json`)).version;
+  assert.equal(versions[name], expected, `Versión inesperada de ${name}`);
+}
 const report = {
   profile, configDigest: `sha256:${sha256(configBytes)}`, platform: "linux/amd64", user: "node", uid: 1000, gid: 1000,
   layers: image.Layers.length, inspectedEntries, inspectedBytes, privateMarkersChecked: profile === "public" ? markers.length : 0,
   privateMatches: profile === "public" ? 0 : "expected review content", projectRoutes: projects.length,
   buildId: ready.nextBuildId, artifactId: application.artifactId, provenance: application.provenance,
   entrypoint: imageConfig.config.Entrypoint, rootOwnedReadOnlyApplication: true,
+  packageManagersAbsentInAllLayers: true, debianMetadataPresent: true, versions,
+  osCaBundlePresent: Boolean(merged.get("etc/ssl/certs/ca-certificates.crt")?.content.length),
+  debianVersions, aptCachesAbsentInAllLayers: true,
 };
 const reportPath = path.resolve(path.dirname(archive), `${profile}-inspection.json`);
 fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
