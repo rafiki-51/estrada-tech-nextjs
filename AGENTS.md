@@ -76,3 +76,32 @@ El propietario participa en el diseño y desarrollo y busca fortalecer conocimie
 - Presentar alternativas ante decisiones arquitectónicas significativas y comunicar riesgos, trade-offs y limitaciones.
 - Favorecer aprendizaje práctico mediante implementación real autorizada, con explicaciones proporcionales a la tarea.
 - Evitar pruebas redundantes y procedimientos innecesariamente extensos; comunicar con precisión lo realizado y lo pendiente.
+
+## I. Eficiencia operativa y consumo de tokens
+
+- Priorizar implementación y resultados concretos; agrupar tareas relacionadas en bloques completos de trabajo y evitar comprobaciones e informes repetitivos.
+- Reutilizar evidencia vigente. No repetir inventarios, estados Git, validaciones, pruebas o consultas si no cambiaron las condiciones relevantes. Las comprobaciones exigidas por estas instrucciones pueden satisfacerse con evidencia previa aplicable; repetir únicamente lo afectado por cambios, fallos o incertidumbres materiales, explicando brevemente la necesidad.
+- Ejecutar pruebas proporcionales al alcance y riesgo. No ampliar baterías ni investigar nuevamente asuntos resueltos sin justificación técnica concreta.
+- Mantener informes y actualizaciones acumulativas de bitácora breves: registrar cambios, resultados nuevos, bloqueantes reales y siguiente acción, referenciando evidencia anterior sin reproducirla.
+- Resolver autónomamente decisiones técnicas menores dentro del alcance autorizado, respetando restricciones y decisiones arquitectónicas vigentes.
+- Solicitar aprobación únicamente ante decisiones arquitectónicas relevantes, costos no aprobados, riesgos materiales, operaciones destructivas, escrituras Git u operaciones cloud que modifiquen recursos. No solicitar aprobaciones redundantes para acciones ya autorizadas; respetar cualquier aprobación específica exigida por instrucciones de mayor prioridad.
+- Conservar los controles esenciales de seguridad, IAM, protección de datos, aislamiento de ambientes, secretos y revisión de planes Terraform. La eficiencia no autoriza omitir controles obligatorios ni ampliar el alcance aprobado.
+- Evitar sobreingeniería, dependencias, servicios e investigaciones adicionales que no sean necesarios para completar la funcionalidad autorizada.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
