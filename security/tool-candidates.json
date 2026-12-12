@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 1,
+  "status": "PARTIAL_VERIFICATION_COMPLETE_WITH_BLOCKERS",
+  "platform": "linux/amd64",
+  "trivy": {
+    "version": "0.77.0",
+    "asset": "trivy_0.77.0_Linux-64bit.tar.gz",
+    "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+    "assetSha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+    "bundleSha256": "20d4321d198f3973916ec59be549d0b7459c134cb2286c8d059e85914c30b59e",
+    "identity": "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.77.0",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "verificationStatus": "VERIFIED",
+    "binarySha256": "ced1c210b96d6c27142c6d08b2abcd5a818cc3248c9d98deb23e8f93ed39ac37"
+  },
+  "cosign": {
+    "version": "3.1.6",
+    "asset": "cosign-linux-amd64",
+    "url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64",
+    "assetSha256": "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6",
+    "bundleSha256": "018f5d1e338d5f360a805fa55d8a18a90243ea8f766f01d21ba0d154c99f7fc6",
+    "verificationStatus": "NOT_DOWNLOADED_NOT_REQUIRED_FOR_WINDOWS_BOOTSTRAP"
+  },
+  "buildx": {
+    "version": "0.39.1",
+    "asset": "buildx-v0.39.1.linux-amd64",
+    "url": "https://github.com/docker/buildx/releases/download/v0.39.1/buildx-v0.39.1.linux-amd64",
+    "assetSha256": "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4",
+    "bundleSha256": "5c9c7dd23e5ab764a2005090abf6fc29f22d98714472d6168d5827791784a13c",
+    "verificationStatus": "VERIFIED",
+    "binarySha256": "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4"
+  },
+  "buildkit": {
+    "version": "0.35.2",
+    "asset": "buildkit-v0.35.2.linux-amd64.tar.gz",
+    "assetSha256": "4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67",
+    "image": "moby/buildkit:v0.35.2",
+    "imageDigest": "sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+    "binaryArchiveStatus": "VERIFIED_RELEASE_TAR_ONLY",
+    "ociObservation": {
+      "repository": "moby/buildkit",
+      "tag": "v0.35.2",
+      "indexDigest": "sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c",
+      "manifestDigest": "sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+      "configDigest": "sha256:8f17a666aa5457a275573a11207bd7501790b4d73360029c16a7ea499976236e",
+      "platform": "linux/amd64",
+      "referrersStatus": 200,
+      "referrers": [],
+      "otherDescriptors": [
+        {
+          "digest": "sha256:08ec4320117d44dc27ae3ab272e6ccacf97fc0b09de6cd0d82c3eebb604cd027",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:4ced43efad7d811fc855b028a442164fc4fd1129a92bd3b92217740b150dee7b",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:b8da1931f9f5f14633eae673d0376a18af43b5ccc8a28514a13362150347570e",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:9acbe31f9df18a3cf2c9bad06e95a889131a496d51a15826b29d07e3b01744f5",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:245890424ed41bbda59e636aa583eed68d8ace1f0b6965917778a0b9c611a687",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:3573ea44aff60b861335b0b2c24c80f1bdabafc4cb805270a77cf9569144868e",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:4c7f2c8780c11e4e8ba6f895f32c6306edc2a03a0449ae268f27edfd03f930ae",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:978f61bbe1c3cb4d28ac538a201e798be307a5f7188f472ca8db4f075ceddd73",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:eedbc591cf0e6ba292d5984555006334d35682524a2c6bc22da042afcf0b7471",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:ea81490122d54bd0a62b225f4d0c52b8a39dd55f9f11d00085ab09e5371c324f",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:8c50d7ed08a4c21cf943b309f445f1ba0f0a013cf1ab47ed1b200d12ce323a7d",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        }
+      ],
+      "reference": "moby/buildkit@sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+      "status": "BLOCKED_AUTHENTICITY",
+      "integrity": "PASS",
+      "provenance": "OCI provenance bound by hashes but unsigned in inspected evidence; no acceptable signature found in queried referrers/legacy tags"
+    }
+  },
+  "docker": {
+    "version": "29.10.2",
+    "url": "https://download.docker.com/linux/static/stable/x86_64/docker-cli_29.10.2.tgz",
+    "checksumUrl": "https://download.docker.com/linux/static/stable/x86_64/docker-cli_29.10.2.tgz.sha256",
+    "assetSha256": "dad5400a24569ff4c5e2c37365016d1e77923fbcd28889af17016c5789c529f4",
+    "binarySha256": "9ffcd3a398435c671bfe2e2401c91ad2fdd4a79d240c35e3f665c0b6ca20434e",
+    "verificationStatus": "BLOCKED_AUTHENTICITY"
+  },
+  "note": "Release asset SHA-256 is NOT a container manifest/config digest. Do not copy these hashes into image references.",
+  "cosignWindows": {
+    "version": "3.1.6",
+    "asset": "cosign-windows-amd64.exe",
+    "url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-windows-amd64.exe",
+    "assetSha256": "0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf",
+    "bundleSha256": "186c4767a6173fd1ce6de23c9347f222238c15a19638dee60f729cf492da74f7",
+    "verificationStatus": "VERIFIED"
+  },
+  "nodeBase": {
+    "version": "24.24.0-bookworm-slim",
+    "ociObservation": {
+      "repository": "library/node",
+      "tag": "24.24.0-bookworm-slim",
+      "indexDigest": "sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8",
+      "manifestDigest": "sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+      "configDigest": "sha256:171871cd5a058e209fa2aa446dd48b41e2eeb0f86e81b9f5b2b1d22c65192670",
+      "platform": "linux/amd64",
+      "referrersStatus": 200,
+      "referrers": [],
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "org.opencontainers.image.base.digest": "sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f",
+        "org.opencontainers.image.base.name": "debian:bookworm-slim",
+        "org.opencontainers.image.created": "2026-12-09T17:24:19Z",
+        "org.opencontainers.image.revision": "b2c4882ec26580c99b471818debd76e04aac40d7",
+        "org.opencontainers.image.source": "https://github.com/nodejs/docker-node.git#b2c4882ec26580c99b471818debd76e04aac40d7:24/bookworm-slim",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/node",
+        "org.opencontainers.image.version": "24-bookworm-slim"
+      },
+      "otherDescriptors": [
+        {
+          "digest": "sha256:082fb5fb24d45f8b744feab8f1c4df21a69d6756ee0cc302045454f9a6f7a2ba",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "amd64",
+            "vnd.docker.reference.digest": "sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:b1552235f6f6ace6df2827c6123dd01c4524a9b39952069edd6f6ccf1429c070",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "arm64v8",
+            "vnd.docker.reference.digest": "sha256:e373d4d34685f44f7e8882ac378dc02e897f0592653dfd0ae70f7a3a6eaf5ef6",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:1bf9ec46cbeacfdf7a12cc2f77e9f8b6a266f5446cb8bf1cafac391b8a9a0e87",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "ppc64le",
+            "vnd.docker.reference.digest": "sha256:2be5c6c1f78370145a37666fe472dc6b5c147c84bd08912d861720be0ea6255b",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        }
+      ],
+      "reference": "node:24.24.0-bookworm-slim@sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+      "status": "BLOCKED_AUTHENTICITY",
+      "integrity": "PASS",
+      "provenance": "OCI provenance bound by hashes but unsigned in inspected evidence; no acceptable signature found in queried referrers/legacy tags"
+    }
+  }
+}

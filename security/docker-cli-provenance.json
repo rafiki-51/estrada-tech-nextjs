@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "status": "AUTHENTICATED",
+  "signatureFingerprint": "9DC858229FC7DD38854AE2D88D81803C0EBFCD88",
+  "files": {
+    "docker.asc": "1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570",
+    "InRelease": "79900966ed83604f83e2ecf533facc96686b2fc1b1ba020cdc13529bec661691",
+    "Packages.gz": "57369a8f762a5b7b5b0f6b038bb182f685d945df4c2988be8360da73856fe169",
+    "docker-cli.deb": "a6e5b68281f6410909cb248cfd11d934a4824f2aa69763b32c580c7a6c12f16a"
+  },
+  "binarySha256": "cefa56b5147b7a0b25aea6b10cd9a2dda28892a4440f973ac71384f5beef3a45"
+}

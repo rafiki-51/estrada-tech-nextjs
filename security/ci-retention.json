@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "automaticDeletion": false,
+  "existingArtifacts": "PRESERVE_ALL",
+  "immutableTaggedImages": "RETAIN_INDEFINITELY_UNTIL_SEPARATE_APPROVED_DESIGN",
+  "candidateArchiveReviewAfterDays": 7,
+  "authoritativeEvidenceMinimumDays": 90,
+  "keepEvidenceWhileDeployedOrRollbackEligible": true,
+  "deletionRequiresOwnerAuthorization": true
+}

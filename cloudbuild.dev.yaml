@@ -1,0 +1,20 @@
+{
+  "timeout": "1200s",
+  "options": {
+    "logging": "CLOUD_LOGGING_ONLY"
+  },
+  "steps": [
+    {
+      "id": "trusted-source-build",
+      "name": "CONTROL_IMAGE_BOUND_BY_TERRAFORM",
+      "entrypoint": "/usr/local/bin/node",
+      "args": [
+        "/opt/estrada-ci/scripts/ci/run.mjs",
+        "source"
+      ],
+      "env": [
+        "EE_BUILD_ID=$BUILD_ID"
+      ]
+    }
+  ]
+}

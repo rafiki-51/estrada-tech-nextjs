@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED_TOOL_REMEDIATION_OR_EXPLICIT_REVIEW_REQUIRED",
+  "dateCostaRica": "2026-12-12",
+  "images": [
+    {
+      "name": "control",
+      "tag": "estrada-ci-control:experimental-remediated-20261212-01",
+      "classification": "EXPERIMENTAL_NOT_PROMOTABLE",
+      "dockerImageId": "sha256:446a1043bfa0fd8847ce4b558b3cb5525265a477067b94d27c7e99318a6a0601",
+      "ociManifestDigest": "sha256:446a1043bfa0fd8847ce4b558b3cb5525265a477067b94d27c7e99318a6a0601",
+      "configDigest": "sha256:eb751ad4bdceab412c05b2cf4bd85aaf83c253b092a32eef7d3a81d17f92dce6",
+      "sizeBytes": 662503034,
+      "before": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 104,
+        "LOW": 10,
+        "UNKNOWN": 17
+      },
+      "after": {
+        "CRITICAL": 0,
+        "HIGH": 3,
+        "MEDIUM": 42,
+        "LOW": 5,
+        "UNKNOWN": 17
+      },
+      "secretsDetected": 0,
+      "originalReportSha256": "51796bdee1ae3a560406789ae6f341e75f660ad6c7a4aae9da056aaeb4d71d08",
+      "reportSha256": "c398fd3e29f3c118107555c708a75ccb5f3540b9149a31b00053d47c472e7071"
+    },
+    {
+      "name": "buildkit",
+      "tag": "estrada-ci-buildkit:experimental-remediated-20261212-01",
+      "classification": "EXPERIMENTAL_NOT_PROMOTABLE",
+      "dockerImageId": "sha256:af83cd9773bd03ef16118174176f0a9b03805e63d42bf05079f3b8d53a0f9fd0",
+      "ociManifestDigest": "sha256:af83cd9773bd03ef16118174176f0a9b03805e63d42bf05079f3b8d53a0f9fd0",
+      "configDigest": "sha256:502d5616d122256975be999aa31744808b2c4608728533487c209775eee1d5d9",
+      "sizeBytes": 315185184,
+      "before": {
+        "CRITICAL": 0,
+        "HIGH": 10,
+        "MEDIUM": 107,
+        "LOW": 11,
+        "UNKNOWN": 8
+      },
+      "after": {
+        "CRITICAL": 0,
+        "HIGH": 5,
+        "MEDIUM": 45,
+        "LOW": 6,
+        "UNKNOWN": 8
+      },
+      "secretsDetected": 0,
+      "originalReportSha256": "e79cefdb6934deb0b61a35edbd6f747ab2043e66e2fee1e126de4c4b8923ae4d",
+      "reportSha256": "fde9fd03c1789ddc5a7afc0622777e763bb7ba59d15bc7564154fd62c250a130"
+    }
+  ],
+  "dedupBefore": {
+    "schemaVersion": 1,
+    "uniqueAdvisories": 95,
+    "uniqueAdvisoryComponentVersions": 144,
+    "rawOccurrences": 275,
+    "severityGroups": {
+      "LOW": 11,
+      "MEDIUM": 110,
+      "HIGH": 12,
+      "UNKNOWN": 11
+    }
+  },
+  "dedupAfter": {
+    "schemaVersion": 1,
+    "uniqueAdvisories": 50,
+    "uniqueAdvisoryComponentVersions": 72,
+    "rawOccurrences": 131,
+    "severityGroups": {
+      "LOW": 6,
+      "MEDIUM": 48,
+      "HIGH": 7,
+      "UNKNOWN": 11
+    }
+  },
+  "triage": [
+    {
+      "advisories": [
+        "CVE-2026-109518"
+      ],
+      "component": "apt/libapt-pkg6.0t64",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "REMOVED_FROM_ALL_FINAL_LAYERS",
+      "conditions": "APT HTTP retries and on-path manipulation; runtime does not need APT",
+      "source": "https://ubuntu.com/blog/apt-vulnerability-fixes-available"
+    },
+    {
+      "advisories": [
+        "CVE-2026-136270"
+      ],
+      "component": "libc6/libc-bin",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "REMEDIATED",
+      "fixedVersion": "2.39-0ubuntu8.13",
+      "conditions": "AT_SECURE privileged process and OUTPUT_CHARSET controlled by local attacker",
+      "source": "https://ubuntu.com/security/CVE-2026-136270"
+    },
+    {
+      "advisories": [
+        "CVE-2026-84782"
+      ],
+      "component": "libssl3t64",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "REMEDIATED",
+      "fixedVersion": "3.0.13-0ubuntu3.18",
+      "conditions": "DTLS handshake retransmission; not used by fixed CLI flow, patched nevertheless",
+      "source": "https://ubuntu.com/security/notices/USN-8847-1"
+    },
+    {
+      "advisories": [
+        "CVE-2026-41567",
+        "CVE-2026-42306"
+      ],
+      "component": "github.com/docker/docker v28.5.2+incompatible in Buildx",
+      "images": [
+        "control"
+      ],
+      "assessment": "NOT_AFFECTED_DAEMON_PACKAGE_NOT_LINKED",
+      "conditions": "Vulnerable Docker daemon archive handlers; no daemon binary/package in control image",
+      "evidence": "go-symbol-evidence.json; no daemon-prefixed or vendored daemon function names",
+      "sources": [
+        "https://github.com/moby/moby/security/advisories/GHSA-x86f-5xw2-fm2r",
+        "https://github.com/moby/moby/security/advisories/GHSA-rg2x-37c3-w2rh"
+      ]
+    },
+    {
+      "advisories": [
+        "CVE-2026-17106"
+      ],
+      "component": "github.com/moby/go-archive v0.2.0 in Buildx",
+      "images": [
+        "control"
+      ],
+      "assessment": "NOT_AFFECTED_PACKAGE_NOT_LINKED",
+      "conditions": "Unpack/Untar/ApplyLayer must process attacker archive",
+      "evidence": "No go-archive function names, including broad vendor/name search",
+      "source": "https://github.com/moby/go-archive/security/advisories/GHSA-hfg8-hc9c-6c3h"
+    },
+    {
+      "advisories": [
+        "CVE-2026-17106"
+      ],
+      "component": "github.com/moby/go-archive v0.2.0 in buildkitd",
+      "images": [
+        "buildkit"
+      ],
+      "assessment": "BLOCKING_POTENTIALLY_APPLICABLE",
+      "conditions": "Crafted archives/links during extraction; Unpack and chrootarchive.Untar are linked; no absence of attacker path established",
+      "fixedModuleVersion": "0.3.0",
+      "mitigations": [
+        "Source builder has no Publisher identity or Terraform state permissions",
+        "Fixed reviewed Dockerfile/context baseline and pinned inputs",
+        "Worker isolation and bounded build lifetime; these do not prove extraction vulnerability unreachable"
+      ],
+      "recommendation": "Do not approve exception; await fixed authenticated upstream tool or explicitly approve controlled tool rebuild",
+      "source": "https://github.com/moby/go-archive/security/advisories/GHSA-hfg8-hc9c-6c3h"
+    },
+    {
+      "advisories": [
+        "CVE-2026-39821",
+        "CVE-2026-46600",
+        "CVE-2026-78661",
+        "CVE-2026-78669"
+      ],
+      "component": "golang.org/x/net v0.55.0 in buildkit-runc",
+      "images": [
+        "buildkit"
+      ],
+      "assessment": "NOT_AFFECTED_EXTERNAL_PACKAGES_NOT_LINKED",
+      "conditions": "External IDNA/HTML/HTTP2/DNS affected code required; absent from external module function names",
+      "evidence": "DNS names exist only under vendor/golang.org/x/net/dns/dnsmessage in Go stdlib; verified runc Go1.27.5 exceeds Go DB fixed stdlib ranges. No claim that all DNS code is absent",
+      "sources": [
+        "https://pkg.go.dev/vuln/GO-2026-5026",
+        "https://pkg.go.dev/vuln/GO-2026-5942",
+        "https://pkg.go.dev/vuln/GO-2026-6860",
+        "https://pkg.go.dev/vuln/GO-2026-6611"
+      ]
+    },
+    {
+      "advisories": [
+        "GO-2026-5932"
+      ],
+      "component": "golang.org/x/crypto/openpgp",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "NOT_AFFECTED_PACKAGE_NOT_LINKED",
+      "conditions": "Deprecated OpenPGP package must be used; no openpgp function names in any of the five Go binaries",
+      "source": "https://pkg.go.dev/vuln/GO-2026-5932"
+    },
+    {
+      "advisories": [
+        "CVE-2026-97044"
+      ],
+      "component": "golang.org/x/net v0.62.0; stdlib Go1.27.4",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "CONDITIONAL_POTENTIALLY_MATERIAL",
+      "conditions": "Attacker-influenced oversized IDNA hostnames. Packages linked in network clients; fixed invocation/known endpoints reduce exposure but do not prove complete call-path absence",
+      "fixedVersions": [
+        "x/net 0.64.0",
+        "Go1.27.5 for stdlib"
+      ],
+      "source": "https://pkg.go.dev/vuln/GO-2026-7051"
+    },
+    {
+      "advisories": [
+        "CVE-2026-97047"
+      ],
+      "component": "x/net HTTP2/stdlib ReverseProxy",
+      "images": [
+        "control",
+        "buildkit"
+      ],
+      "assessment": "CONDITIONAL_REACHABILITY_UNRESOLVED",
+      "conditions": "Malicious backend trailers processed by HTTP2 server/reverse proxy. Fixed CLI commands do not intentionally expose a reverse proxy; package presence alone does not prove runtime reachability",
+      "fixedVersions": [
+        "x/net 0.64.0",
+        "Go1.27.5 for stdlib"
+      ],
+      "source": "https://pkg.go.dev/vuln/GO-2026-7052"
+    },
+    {
+      "advisories": [
+        "CVE-2026-97048",
+        "CVE-2026-97049"
+      ],
+      "component": "stdlib Go1.27.4 in Trivy/Buildx",
+      "images": [
+        "control"
+      ],
+      "assessment": "CONDITIONAL_REACHABILITY_UNRESOLVED",
+      "conditions": "Malicious multipart Content-Type/Disposition headers; linked library does not establish that image scan/build invokes server form parsing",
+      "fixedVersions": [
+        "Go1.27.5"
+      ],
+      "sources": [
+        "https://pkg.go.dev/vuln/GO-2026-7037",
+        "https://pkg.go.dev/vuln/GO-2026-7039"
+      ]
+    },
+    {
+      "advisories": [
+        "CVE-2026-97050"
+      ],
+      "component": "stdlib Go1.27.4 encoding/json in Trivy/Buildx",
+      "images": [
+        "control"
+      ],
+      "assessment": "BLOCKING_POTENTIALLY_MATERIAL",
+      "conditions": "Malicious JSON creates disproportionate error allocations. Trivy processes untrusted artifact data; exact exploit not demonstrated and no call-path absence proved",
+      "fixedVersions": [
+        "Go1.27.5"
+      ],
+      "mitigations": [
+        "Local scanner memory2GiB/cpu2",
+        "Scanner timeout5min; executor timeout360s; privileged build timeout600s",
+        "Bounded independent artifact inspection before scanner; not proof of complete JSON safety"
+      ],
+      "recommendation": "Obtain corrected authenticated tool distribution; no automatic risk acceptance",
+      "source": "https://pkg.go.dev/vuln/GO-2026-7038"
+    },
+    {
+      "advisories": [
+        "CVE-2026-97053"
+      ],
+      "component": "stdlib Go1.27.4 net/http",
+      "images": [
+        "control"
+      ],
+      "assessment": "REQUIRED_PROXY_CONFIGURATION_ABSENT_IN_FIXED_EXECUTOR",
+      "conditions": "HTTPS proxy plus HTTP request followed by HTTPS target pool reuse. Executor passes only PATH/HOME/DOCKER_HOST, no proxy variables; local rescan ran without network",
+      "fixedVersions": [
+        "Go1.27.5"
+      ],
+      "source": "https://pkg.go.dev/vuln/GO-2026-7049"
+    }
+  ],
+  "riskAcceptance": {
+    "approved": false,
+    "applicationExceptionsTransferred": false,
+    "proposedReviewDeadlineCostaRica": "2026-12-19T00:00:00-06:00",
+    "deadlineIsNotPermissionToUse": true,
+    "mediumLowReviewDeadlineCostaRica": "2027-01-11T00:00:00-06:00",
+    "notAffectedClassificationsRequireReevaluationOnArtifactOrConfigurationChange": true
+  },
+  "scanDatabase": {
+    "sha256": "eed4823377fd0f96c7e89643c305ad9355bcd36ff5765198e14496596397dc65",
+    "updatedAt": "2026-12-12T13:08:19.956909782Z",
+    "unchangedFromOriginal": true,
+    "networkDuringRescan": false
+  },
+  "buildxValidation": "DEFERRED_TO_EXPLICITLY_AUTHORIZED_ISOLATED_SOURCE_CLOUD_BUILD_NO_PUBLISHER_IDENTITY",
+  "evidenceDirectory": ".container-evidence/control-remediation-20261212",
+  "limits": [
+    "Function-name table evidence is package-level, not a complete dynamic call graph",
+    "Raw reports retained without suppressions; UNKNOWN not treated as harmless",
+    "No tool versions/distributions changed; no vulnerability exceptions approved"
+  ]
+}

@@ -4,7 +4,7 @@ locals {
   cloud_run_name = "estrada-engineering-dev"
   runtime_sa     = "sa-cloudrun-runtime-dev@estrada-engineering-dev.iam.gserviceaccount.com"
   app_origin     = "https://estrada-engineering-dev-97813242603.us-east1.run.app"
-  image          = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:80974cf09192ddbe8a204d9e771b3aebc5f2bc2eac151a28e710884bcf9958f9"
+  image          = var.image
 }
 
 # API, service identities and IAM belong to bootstrap/dev and already exist.
@@ -65,5 +65,9 @@ resource "google_cloud_run_v2_service" "dev" {
 
   lifecycle {
     prevent_destroy = true
+    precondition {
+      condition     = local.release_authorized
+      error_message = "Image selection blocked: release/evidence mismatch, expired approval or missing trusted promotion verification. Use the approved promotion procedure; never bypass this guard."
+    }
   }
 }

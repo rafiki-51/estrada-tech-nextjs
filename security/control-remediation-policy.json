@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "scope": "Owner-authorized local remediation; no approved tool version changes",
+  "removePackages": ["apt", "libapt-pkg6.0t64"],
+  "updatePackages": [
+    "bsdutils", "gcc-14-base", "libblkid1", "libc-bin", "libc6", "libgcc-s1",
+    "libmount1", "libpcre2-8-0", "libsmartcols1", "libssl3t64", "libstdc++6",
+    "libuuid1", "libzstd1", "mount", "perl-base", "tar", "util-linux", "zlib1g"
+  ],
+  "toolChangesAuthorized": false,
+  "riskExceptionsApproved": false
+}

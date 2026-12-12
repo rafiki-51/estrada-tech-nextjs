@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "kind": "existing-approved",
+  "image": "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:80974cf09192ddbe8a204d9e771b3aebc5f2bc2eac151a28e710884bcf9958f9",
+  "decisionReference": "MIGRACION-GCP.md sections 44, 46 and 49",
+  "expiresAt": "2027-01-08T00:00:00-06:00"
+}

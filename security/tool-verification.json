@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-12T14:57:59.559Z",
+  "status": "PARTIAL_VERIFICATION_BLOCKED",
+  "evidenceDirectory": ".container-evidence/tool-verification-20261212T144356Z",
+  "bootstrap": {
+    "bootstrapVerified": true,
+    "method": "preinstalled npm @sigstore/tuf + TUF-authenticated artifact.pub + Node crypto KMS signature BEFORE Cosign execution",
+    "nodeVersion": "v22.14.0",
+    "tufJsVersion": "3.0.1",
+    "seedRootVersion": 10,
+    "seedRootSha256": "836bff947925edfc23eb9ce17af66fb1e43bb5e2bdd240520985ae52b585eae9",
+    "downloadedRootSha256": "836bff947925edfc23eb9ce17af66fb1e43bb5e2bdd240520985ae52b585eae9",
+    "artifactKeySha256": "59ebf97a9850aecec4bc39c1f5c1dc46e6490a6b5fd2a6cacdcac0c3a6fc4cbf",
+    "cosignSha256": "0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf",
+    "metadata": {
+      "root": {
+        "version": 16,
+        "expires": "2027-04-22T19:27:31Z"
+      },
+      "timestamp": {
+        "version": 859,
+        "expires": "2026-12-18T19:21:34Z"
+      },
+      "snapshot": {
+        "version": 166,
+        "expires": "2036-10-04T08:51:19Z"
+      },
+      "targets": {
+        "version": 14,
+        "expires": "2036-05-09T09:00:52Z"
+      }
+    }
+  },
+  "cosign": {
+    "version": "3.1.6",
+    "platform": "windows/amd64",
+    "status": "VERIFIED",
+    "sha256": "0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf",
+    "bootstrapEvidenceSha256": "14c503b10905ac5997d6ac13b9cd45f56f685d1073cb8c7aadd9158ee984a6a3",
+    "identity": "keyless@projectsigstore.iam.gserviceaccount.com",
+    "issuer": "https://accounts.google.com",
+    "kmsAndKeylessLogInclusionVerified": true
+  },
+  "trivy": {
+    "version": "0.77.0",
+    "kind": "binary",
+    "status": "VERIFIED",
+    "assetSha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+    "binarySha256": "ced1c210b96d6c27142c6d08b2abcd5a818cc3248c9d98deb23e8f93ed39ac37",
+    "provenanceSha256": "20d4321d198f3973916ec59be549d0b7459c134cb2286c8d059e85914c30b59e",
+    "identity": "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.77.0",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "sourceCommit": "4443afacf0ed5869ea54462418ba06d9aaecdc0d",
+    "platform": "linux/amd64"
+  },
+  "buildx": {
+    "version": "0.39.1",
+    "status": "VERIFIED",
+    "sha256": "903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4",
+    "provenanceSha256": "5c9c7dd23e5ab764a2005090abf6fc29f22d98714472d6168d5827791784a13c",
+    "identity": "https://github.com/docker/github-builder/.github/workflows/bake.yml@cbc9d42f8c89a55623392aadd03600965b80e963",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "sourceTagObject": "aef00094bafba9d70c5f51e30c26f9f2b31b6ad4",
+    "sourceCommit": "334b63fe2bb0f0e89a8fd067704a0d113f57ec25",
+    "platform": "linux/amd64"
+  },
+  "buildkitBinary": {
+    "version": "0.35.2",
+    "status": "VERIFIED_RELEASE_TAR_ONLY",
+    "assetSha256": "4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67",
+    "provenanceSha256": "0182fc6735af0767ea91dbddf59b570854b59dd21e41308aada8658e2d1d0fa6",
+    "identity": "https://github.com/docker/github-builder/.github/workflows/bake.yml@cbc9d42f8c89a55623392aadd03600965b80e963",
+    "issuer": "https://token.actions.githubusercontent.com",
+    "sourceTagObject": "17bd46fa9e1d34503234c13c66c5e1aa0aa3c5eb",
+    "sourceCommit": "44bd8481ac316b532d5514834d7796cfcd1f4ec6",
+    "binaries": [
+      {
+        "member": "bin/buildctl",
+        "sha256": "cec14d8e690e209fe6f3c7187b1e9e0a6baef67b77883a75815a44ea0c55c165",
+        "platform": "linux/amd64",
+        "executed": false
+      },
+      {
+        "member": "bin/buildkitd",
+        "sha256": "797425a1756096baf3b443b7f20d955a81c32baa9dec6d044f1dd6ff41147732",
+        "platform": "linux/amd64",
+        "executed": false
+      }
+    ]
+  },
+  "docker": {
+    "version": "29.10.2",
+    "status": "BLOCKED_AUTHENTICITY",
+    "integrity": "PASS",
+    "assetSha256": "dad5400a24569ff4c5e2c37365016d1e77923fbcd28889af17016c5789c529f4",
+    "binarySha256": "9ffcd3a398435c671bfe2e2401c91ad2fdd4a79d240c35e3f665c0b6ca20434e",
+    "provenanceSha256": null,
+    "platform": "linux/amd64",
+    "reason": "Official checksum matches, but no independently authenticated signature/provenance obtained for this exact static asset; .sigstore.json/.asc endpoints returned 404."
+  },
+  "images": [
+    {
+      "repository": "moby/buildkit",
+      "tag": "v0.35.2",
+      "indexDigest": "sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c",
+      "manifestDigest": "sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+      "configDigest": "sha256:8f17a666aa5457a275573a11207bd7501790b4d73360029c16a7ea499976236e",
+      "platform": "linux/amd64",
+      "referrersStatus": 200,
+      "referrers": [],
+      "otherDescriptors": [
+        {
+          "digest": "sha256:08ec4320117d44dc27ae3ab272e6ccacf97fc0b09de6cd0d82c3eebb604cd027",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:4ced43efad7d811fc855b028a442164fc4fd1129a92bd3b92217740b150dee7b",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:b8da1931f9f5f14633eae673d0376a18af43b5ccc8a28514a13362150347570e",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:9acbe31f9df18a3cf2c9bad06e95a889131a496d51a15826b29d07e3b01744f5",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:245890424ed41bbda59e636aa583eed68d8ace1f0b6965917778a0b9c611a687",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:3573ea44aff60b861335b0b2c24c80f1bdabafc4cb805270a77cf9569144868e",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:4c7f2c8780c11e4e8ba6f895f32c6306edc2a03a0449ae268f27edfd03f930ae",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:978f61bbe1c3cb4d28ac538a201e798be307a5f7188f472ca8db4f075ceddd73",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:eedbc591cf0e6ba292d5984555006334d35682524a2c6bc22da042afcf0b7471",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:ea81490122d54bd0a62b225f4d0c52b8a39dd55f9f11d00085ab09e5371c324f",
+          "annotations": {
+            "vnd.docker.reference.digest": "sha256:8c50d7ed08a4c21cf943b309f445f1ba0f0a013cf1ab47ed1b200d12ce323a7d",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        }
+      ],
+      "reference": "moby/buildkit@sha256:8733a13224e377fe2559853a728b8fe73f07aa810a159bfd8120b0e83750c483",
+      "status": "BLOCKED_AUTHENTICITY",
+      "integrity": "PASS",
+      "provenance": "OCI provenance bound by hashes but unsigned in inspected evidence; no acceptable signature found in queried referrers/legacy tags"
+    },
+    {
+      "repository": "library/node",
+      "tag": "24.24.0-bookworm-slim",
+      "indexDigest": "sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8",
+      "manifestDigest": "sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+      "configDigest": "sha256:171871cd5a058e209fa2aa446dd48b41e2eeb0f86e81b9f5b2b1d22c65192670",
+      "platform": "linux/amd64",
+      "referrersStatus": 200,
+      "referrers": [],
+      "annotations": {
+        "com.docker.official-images.bashbrew.arch": "amd64",
+        "org.opencontainers.image.base.digest": "sha256:311f7a192fd9a92b165a86b32fa3aae9005b11849bfb1db2d4fd784559ee464f",
+        "org.opencontainers.image.base.name": "debian:bookworm-slim",
+        "org.opencontainers.image.created": "2026-12-09T17:24:19Z",
+        "org.opencontainers.image.revision": "b2c4882ec26580c99b471818debd76e04aac40d7",
+        "org.opencontainers.image.source": "https://github.com/nodejs/docker-node.git#b2c4882ec26580c99b471818debd76e04aac40d7:24/bookworm-slim",
+        "org.opencontainers.image.url": "https://hub.docker.com/_/node",
+        "org.opencontainers.image.version": "24-bookworm-slim"
+      },
+      "otherDescriptors": [
+        {
+          "digest": "sha256:082fb5fb24d45f8b744feab8f1c4df21a69d6756ee0cc302045454f9a6f7a2ba",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "amd64",
+            "vnd.docker.reference.digest": "sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:b1552235f6f6ace6df2827c6123dd01c4524a9b39952069edd6f6ccf1429c070",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "arm64v8",
+            "vnd.docker.reference.digest": "sha256:e373d4d34685f44f7e8882ac378dc02e897f0592653dfd0ae70f7a3a6eaf5ef6",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        },
+        {
+          "digest": "sha256:1bf9ec46cbeacfdf7a12cc2f77e9f8b6a266f5446cb8bf1cafac391b8a9a0e87",
+          "annotations": {
+            "com.docker.official-images.bashbrew.arch": "ppc64le",
+            "vnd.docker.reference.digest": "sha256:2be5c6c1f78370145a37666fe472dc6b5c147c84bd08912d861720be0ea6255b",
+            "vnd.docker.reference.type": "attestation-manifest"
+          }
+        }
+      ],
+      "reference": "node:24.24.0-bookworm-slim@sha256:987aaf3d2df4ec9686fff519d7a4f88b30843b1eed8576c14a045db49fcced96",
+      "status": "BLOCKED_AUTHENTICITY",
+      "integrity": "PASS",
+      "provenance": "OCI provenance bound by hashes but unsigned in inspected evidence; no acceptable signature found in queried referrers/legacy tags"
+    }
+  ],
+  "negativeTests": {
+    "modifiedCosignRejected": true,
+    "wrongTrivyIdentityRejected": true,
+    "wrongIdentityExitCode": 1
+  },
+  "limitations": [
+    "No Linux tool executed",
+    "No OCI runtime layers downloaded or image builds/scans performed",
+    "Node and BuildKit OCI authenticity not approved",
+    "Static Docker CLI not approved",
+    "No GCP or GitHub connection operations"
+  ]
+}

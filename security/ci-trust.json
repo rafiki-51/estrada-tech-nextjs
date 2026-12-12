@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "project": "estrada-engineering-dev",
+  "region": "us-east1",
+  "sourceTrigger": null,
+  "publisherTrigger": null,
+  "sourceConfigSha256": null,
+  "publisherConfigSha256": null,
+  "controlCommit": null,
+  "candidatesBucket": null,
+  "evidenceBucket": null,
+  "sourceServiceAccount": "projects/estrada-engineering-dev/serviceAccounts/sa-cloudbuild-ci-dev@estrada-engineering-dev.iam.gserviceaccount.com",
+  "publisherServiceAccount": "projects/estrada-engineering-dev/serviceAccounts/sa-image-publisher-dev@estrada-engineering-dev.iam.gserviceaccount.com",
+  "maxEvidenceAgeHours": 24,
+  "maxDbAgeHours": 24,
+  "status": "BLOCKED_PENDING_ACTUAL_IDENTIFIERS"
+}

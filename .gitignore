@@ -98,3 +98,6 @@ next-env.d.ts
 /infra/**/*.pfx
 # Provider lock files are source-controlled, not state or credentials.
 !/infra/**/.terraform.lock.hcl
+# Public desired-image input only; all other private tfvars remain ignored.
+!/infra/environments/dev/release.auto.tfvars.json
+/infra/environments/dev/.promotion/

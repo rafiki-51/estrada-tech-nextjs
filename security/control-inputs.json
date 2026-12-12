@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "status": "OWNER_APPROVED_AUTHENTICATED_INPUTS",
+  "decision": "MIGRACION-GCP.md sections 54-56; owner authorizes experimental local construction",
+  "platform": "linux/amd64",
+  "rootfs": {
+    "version": "Ubuntu Base 24.04.5",
+    "sha256": "e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86"
+  },
+  "node": {
+    "version": "24.24.0",
+    "sha256": "33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f"
+  },
+  "docker": {
+    "version": "29.10.2",
+    "distribution": "docker-ce-cli 5:29.10.2-1~debian.12~bookworm",
+    "sha256": "cefa56b5147b7a0b25aea6b10cd9a2dda28892a4440f973ac71384f5beef3a45"
+  },
+  "buildkitArchive": {
+    "version": "0.35.2",
+    "sha256": "4c4f173e211d644cc02b04f6af5701d570888edcc28509e2b2835fa1cff49b67"
+  },
+  "buildkitRunc": {
+    "sha256": "cdf23b9fbbd39eb2fa0a02254bf9a7b9f5bf8048032710f665c58068a7850b5a"
+  },
+  "packageLockSha256": "d7312e948b13f33f0cd21cf981a9596e3de39321d6275881ef6040b46bf72cca",
+  "toolEvidence": "security/tool-verification.json",
+  "experimentalImagesArePromotionEligible": false,
+  "remediationPolicySha256": "565d031a7598b3d408d48c78186e93e14bc78f9cc38ab356803e3fb9d4e274db"
+}
