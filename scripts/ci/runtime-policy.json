@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED_PENDING_VERIFIED_DEPENDENCIES_AND_REAL_CONFIGURATION",
+  "controlCommit": null,
+  "repositoryResource": null,
+  "origin": "https://estrada-engineering-dev-97813242603.us-east1.run.app",
+  "sourceServiceAccount": "projects/estrada-engineering-dev/serviceAccounts/sa-cloudbuild-ci-dev@estrada-engineering-dev.iam.gserviceaccount.com",
+  "publisherServiceAccount": "projects/estrada-engineering-dev/serviceAccounts/sa-image-publisher-dev@estrada-engineering-dev.iam.gserviceaccount.com",
+  "buckets": { "candidates": null, "evidence": null },
+  "binaries": null,
+  "buildkitImage": null,
+  "sourceBaseline": null,
+  "runtimeScripts": null,
+  "projectRoutes": null,
+  "packages": null,
+  "debian": null,
+  "specs": null
+}
