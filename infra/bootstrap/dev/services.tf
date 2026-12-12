@@ -55,3 +55,13 @@ resource "google_project_service" "cloud_run" {
   deletion_policy    = "PREVENT"
   lifecycle { prevent_destroy = true }
 }
+
+# Opt-in DEV Firestore foundation; never enable APIs just by adding source code.
+resource "google_project_service" "firestore" {
+  count              = var.firestore_dev_ready ? 1 : 0
+  project            = google_project.dev.project_id
+  service            = "firestore.googleapis.com"
+  disable_on_destroy = false
+  deletion_policy    = "PREVENT"
+  lifecycle { prevent_destroy = true }
+}
