@@ -68,4 +68,13 @@ resource "google_service_account_iam_member" "operator_publisher_token_creator" 
 
 # Runtime has no roles. Cloud Run's Google-managed service agent pulls images
 # in the same project through its service role; do not grant that role here.
-# Owner run.invoker is deferred until the operational service exists.
+# The operational service now exists. Keep its IAM in this administrative root,
+# without reading operational state or taking ownership of the service itself.
+resource "google_cloud_run_v2_service_iam_member" "owner_invoker" {
+  project  = var.project_id
+  location = var.region
+  name     = "estrada-engineering-dev"
+  role     = "roles/run.invoker"
+  member   = var.operator_member
+  lifecycle { prevent_destroy = true }
+}
