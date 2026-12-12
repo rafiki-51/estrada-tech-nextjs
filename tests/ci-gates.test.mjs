@@ -131,9 +131,17 @@ test("JSON YAML specs are mapped directly to inline Terraform fields", () => {
   }
   assert.match(hcl, /disabled\s*= true/);
 });
-test("initial versioned release preserves current approved digest", () => {
+test("manual versioned release pins the owner-approved DEV artifact and risk scope", () => {
   const release = JSON.parse(fs.readFileSync(new URL("../release/dev.json", import.meta.url)));
   const tfvars = JSON.parse(fs.readFileSync(new URL("../infra/environments/dev/release.auto.tfvars.json", import.meta.url)));
   assert.equal(release.kind, "existing-approved"); assert.equal(release.image, tfvars.image);
-  assert.ok(release.image.endsWith("@sha256:80974cf09192ddbe8a204d9e771b3aebc5f2bc2eac151a28e710884bcf9958f9"));
+  assert.ok(release.image.endsWith("@sha256:b96af462b23c4a05b325af1d8a9132cb297f364b9877475b003ce5f0a6fc92b0"));
+  const hcl = fs.readFileSync(new URL("../infra/environments/dev/release.tf", import.meta.url), "utf8");
+  assert.ok(hcl.includes(`existing_image = "${release.image}"`));
+  assert.equal(release.expiresAt, "2027-01-08T00:00:00-06:00");
+  assert.ok(release.image.endsWith("@" + release.riskAcceptance.manifestDigest));
+  assert.equal(release.riskAcceptance.environment, "dev");
+  assert.equal(release.riskAcceptance.profile, "review");
+  assert.equal(release.riskAcceptance.reevaluateBeforeCloudIntake, true);
+  assert.equal(release.riskAcceptance.allowProduction, false);
 });
