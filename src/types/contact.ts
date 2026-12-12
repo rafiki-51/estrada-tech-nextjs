@@ -10,5 +10,4 @@ export type ContactValues = {
 };
 export type ContactField = keyof ContactValues;
 export type ContactErrors = Partial<Record<ContactField, string>>;
-// Delivery states are deliberately absent until a real receiving backend exists.
-export type ContactReviewState = "editing" | "invalid" | "validated-locally";
+export type ContactReviewState = "editing" | "invalid" | "validated-locally" | "sending" | "stored" | "failed";

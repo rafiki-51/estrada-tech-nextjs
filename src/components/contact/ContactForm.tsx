@@ -18,28 +18,68 @@ export function ContactForm({ context }: { context: ContactContext }) {
   const [values, setValues] = useState<ContactValues>(() => ({ name: "", email: "", company: "", service: context.service ?? "", description: "", consent: false }));
   const [errors, setErrors] = useState<ContactErrors>({});
   const [state, setState] = useState<ContactReviewState>("editing");
+  const [receiving, setReceiving] = useState(false);
+  const [delivery, setDelivery] = useState("");
+  const inFlight = useRef(false);
+  const idempotencyKey = useRef<string | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const controller = new AbortController();
+    fetch("/api/contact", { cache: "no-store", signal: controller.signal })
+      .then(async response => { if (response.ok && (await response.json()).enabled === true) setReceiving(true); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (state === "invalid") summary.current?.focus();
-    if (state === "validated-locally") status.current?.focus();
+    if (["validated-locally", "stored", "failed"].includes(state)) status.current?.focus();
   }, [state, errors]);
 
   function update<K extends ContactField>(field: K, value: ContactValues[K]) {
+    if (inFlight.current) return;
+    idempotencyKey.current = null;
+    setDelivery("");
     setValues(previous => ({ ...previous, [field]: value }));
     setErrors(previous => ({ ...previous, [field]: undefined }));
     setState("editing");
   }
 
-  function validate() {
+  async function validate() {
+    if (inFlight.current) return;
     const result = contactSchema.safeParse(values);
     if (!result.success) {
       setErrors(contactFieldErrors(result.error));
       setState("invalid");
     } else {
       setErrors({});
-      setState("validated-locally");
+      if (!receiving) { setState("validated-locally"); return; }
+      inFlight.current = true;
+      setState("sending");
+      idempotencyKey.current ??= crypto.randomUUID();
+      try {
+        const response = await fetch("/api/contact", {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
+          body: JSON.stringify({ values: result.data, ...(context.source ? { source: context.source } : {}) }),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (response.status === 200 || response.status === 201) {
+          const receipt = await response.json();
+          if (!/^[a-f0-9]{64}$/.test(receipt.reference) || receipt.notification !== "held") throw new Error("Invalid receipt");
+          setDelivery(`Prueba almacenada. Referencia: ${receipt.reference}. No se enviaron correos.`);
+          setState("stored");
+        } else {
+          setDelivery(response.status === 429 ? "Límite de pruebas alcanzado. Esperá antes de reintentar; no cambies los datos para reintentar esta consulta." : response.status === 409 ? "La clave de esta prueba está vencida o corresponde a otros datos. Revisá la consulta antes de iniciar otra." : "No se confirmó el almacenamiento. Podés reintentar sin modificar los datos.");
+          setState("failed");
+        }
+      } catch {
+        setDelivery("No se confirmó el almacenamiento. Reintentá sin modificar los datos para evitar duplicados.");
+        setState("failed");
+      } finally { inFlight.current = false; }
     }
   }
 
@@ -49,15 +89,14 @@ export function ContactForm({ context }: { context: ContactContext }) {
 
   return <section className={styles.formPanel} role="form" aria-labelledby="contact-form-title" aria-describedby="contact-review-notice">
     <p className="eyebrow">REVISIÓN LOCAL</p><h2 id="contact-form-title">Contanos qué necesitás resolver.</h2>
-    <p id="contact-review-notice" className={styles.reviewNotice}>Formulario en revisión local. Usá exclusivamente datos ficticios. No existe recepción: nada se envía ni se almacena.</p>
+    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en el emulador local. Las notificaciones permanecen retenidas y no se envían correos." : "Formulario en revisión local. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
     {context.source && <p className={styles.note}>Origen de navegación: {sourceLabels[context.source]}.</p>}
     <p className={styles.note}>Los campos marcados con * son obligatorios para validar esta revisión.</p>
     <div ref={summary} tabIndex={-1} className={styles.errorSummary} hidden={state !== "invalid"}>
       <h3>Revisá los campos indicados</h3><ul>{Object.entries(errors).filter(([, message]) => message).map(([field, message]) => <li key={field}><a href={`#contact-${field}`}>{fieldLabels[field as ContactField]}: {message}</a></li>)}</ul>
     </div>
-    {/* Deliberately no HTML form, named controls or submit button: native submission
-        is impossible before hydration, without JavaScript, or when scripts fail. */}
-    <fieldset className={styles.fields}><legend className={styles.srOnly}>Datos ficticios de la consulta</legend>
+    {/* Only the hydrated handler can submit; no native GET can put PII in URLs. */}
+    <fieldset className={styles.fields} disabled={state === "sending" || state === "stored"}><legend className={styles.srOnly}>Datos ficticios de la consulta</legend>
       <div className={styles.field}><label htmlFor="contact-name">Nombre *</label>
         <input id="contact-name" type="text" autoComplete="off" required value={values.name} onChange={event => update("name", event.target.value)} aria-invalid={!!errors.name} aria-describedby={fieldHelp("name", "contact-name-help")} />
         <span id="contact-name-help" className={styles.help}>Hasta 120 caracteres. Utilizá un nombre ficticio.</span>{errors.name && <p id="contact-name-error" className={styles.error}>{errors.name}</p>}
@@ -86,8 +125,8 @@ export function ContactForm({ context }: { context: ContactContext }) {
         {errors.consent && <p id="contact-consent-error" className={styles.error}>{errors.consent}</p>}
       </div>
     </fieldset>
-    <button type="button" onClick={validate} className="button button-primary">Validar campos</button>
-    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{state === "validated-locally" ? "Los campos son válidos para revisión local. Los datos no fueron enviados ni almacenados." : "Validación local únicamente. No se envían solicitudes."}</p>
+    <button type="button" onClick={validate} disabled={state === "sending" || state === "stored"} className="button button-primary">{state === "sending" ? "Guardando prueba…" : receiving ? "Guardar consulta de prueba" : "Validar campos"}</button>
+    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para revisión local. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas en emulador; sin envío de correos." : "Validación local únicamente. No se envían solicitudes.")}</p>
     <noscript><p>La validación local requiere JavaScript. Los campos no envían datos. Para contactar, utilizá los canales directos.</p></noscript>
   </section>;
 }

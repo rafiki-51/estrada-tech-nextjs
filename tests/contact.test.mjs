@@ -143,7 +143,7 @@ function formHarness(context = {}) {
       if (!(index in slots)) slots[index] = typeof initial === "function" ? initial() : initial;
       return [slots[index], value => { slots[index] = typeof value === "function" ? value(slots[index]) : value; }];
     },
-    useRef() { const index = cursor++; return slots[index] ??= { current: { focus() {} } }; },
+    useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial ?? { focus() {} } }; },
     useEffect(effect) { effects.push(effect); },
   };
   const { ContactForm } = sourceLoader({ react: hooks })("src/components/contact/ContactForm.tsx");

@@ -1,0 +1,80 @@
+import "server-only";
+import { createHash, createHmac } from "node:crypto";
+import { Firestore } from "@google-cloud/firestore";
+import { ContactFailure, emulatorEndpoint, type ContactConfig } from "./policy";
+import type { ContactValues, ContactSource } from "@/types/contact";
+
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const clients = new Map<string, Firestore>();
+
+export function contactFirestore(config: ContactConfig): Firestore {
+  const key = `${config.mode}:${config.projectId}:${config.emulatorHost ?? ""}`;
+  let client = clients.get(key);
+  if (!client) {
+    if (config.mode === "emulator") {
+      const endpoint = emulatorEndpoint(config.emulatorHost ?? "");
+      client = new Firestore({ projectId: config.projectId, databaseId: "(default)", host: endpoint.host, port: endpoint.port, ssl: false });
+    } else {
+      // Cloud Run metadata ADC only. policy.ts prevents selection until trusted
+      // source identification has been verified; no credential file is loaded.
+      client = new Firestore({ projectId: config.projectId, databaseId: "(default)" });
+    }
+    clients.set(key, client);
+  }
+  return client;
+}
+
+type Limit = { times?: number[]; count?: number; day?: number };
+function activeTimes(data: Limit | undefined, now: number): number[] {
+  return (data?.times ?? []).filter(t => t > now - 15 * MINUTE).sort((a, b) => a - b);
+}
+function wait(times: number[], now: number): number {
+  return Math.max(1, Math.ceil((times[0] + 15 * MINUTE - now) / 1000));
+}
+
+// Independent admission commit: malformed payloads, conflicts and retries count
+// as attempts and cannot be refunded by a later transaction rollback.
+export async function recordContactAttempt(db: Firestore, origin: string, now = Date.now()) {
+  const ref = db.collection("contactLimits").doc(`attempts-v1-${origin}`);
+  await db.runTransaction(async tx => {
+    const snapshot = await tx.get(ref);
+    const times = activeTimes(snapshot.data(), now);
+    if (times.length >= 30) throw new ContactFailure(429, "rate_limited", wait(times, now));
+    tx.set(ref, { kind: "attempts-15m", times: [...times, now], updatedAt: now });
+  }, { maxAttempts: 5 });
+}
+
+export async function persistContact(db: Firestore, input: ContactValues, source: ContactSource | undefined, key: string, origin: string, hmacKey: string, now = Date.now()) {
+  const requestId = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
+  const payloadHash = createHmac("sha256", hmacKey).update(JSON.stringify({ version: 1, ...input, source: source ?? null, privacy: "review-v1" })).digest("hex");
+  const request = db.collection("contactRequests").doc(requestId);
+  const short = db.collection("contactLimits").doc(`new-15m-v1-${origin}`);
+  const daily = db.collection("contactLimits").doc(`new-day-v1-${origin}`);
+  const day = Math.floor(now / DAY); // UTC day; rolling 15-minute windows above.
+  return db.runTransaction(async tx => {
+    const previous = await tx.get(request);
+    if (previous.exists) {
+      const data = previous.data()!;
+      if (data.idempotency.validUntil <= now) throw new ContactFailure(409, "idempotency_expired");
+      if (data.idempotency.payloadHash !== payloadHash) throw new ContactFailure(409, "idempotency_conflict");
+      return { reference: requestId, duplicate: true };
+    }
+    const [shortSnapshot, dailySnapshot] = await tx.getAll(short, daily);
+    const times = activeTimes(shortSnapshot.data(), now);
+    const priorDaily = dailySnapshot.data() as Limit | undefined;
+    const count = priorDaily?.day === day ? priorDaily.count ?? 0 : 0;
+    if (times.length >= 5) throw new ContactFailure(429, "rate_limited", wait(times, now));
+    if (count >= 20) throw new ContactFailure(429, "rate_limited", Math.max(1, Math.ceil(((day + 1) * DAY - now) / 1000)));
+    tx.create(request, {
+      schemaVersion: 1, reference: requestId, ...input, source: source ?? null,
+      createdAt: now, updatedAt: now, businessStatus: "new", closeOutcome: null,
+      privacy: { acceptedAt: now, noticeVersion: "review-v1", mode: "test" },
+      idempotency: { version: 1, payloadHash, validUntil: now + 7 * DAY },
+      notification: { state: "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },
+    });
+    tx.set(short, { kind: "new-15m", times: [...times, now], updatedAt: now });
+    tx.set(daily, { kind: "new-day-utc", day, count: count + 1, updatedAt: now });
+    return { reference: requestId, duplicate: false };
+  }, { maxAttempts: 5 });
+}

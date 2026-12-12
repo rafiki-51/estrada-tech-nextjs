@@ -1,0 +1,48 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import ts from "typescript";
+
+const nativeRequire = createRequire(import.meta.url);
+const record = { exports: {} };
+const code = ts.transpileModule(fs.readFileSync("src/lib/contact/server/policy.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+vm.runInThisContext(`(function(module,exports,require){${code}\n})`)(record, record.exports, name => name === "server-only" ? {} : nativeRequire(name));
+const { cloudRunClientAddress, trustedContactOrigin, cloudContactOrigin, contactConfig } = record.exports;
+const config = { mode: "firestore", projectId: "estrada-engineering-dev", origin: cloudContactOrigin, hmacKey: Buffer.alloc(32, 4).toString("base64") };
+const request = (overrides = {}) => new Request(`${cloudContactOrigin}/api/contact`, { headers: { host: new URL(cloudContactOrigin).host, origin: cloudContactOrigin, "x-forwarded-for": "8.8.8.8", ...overrides } });
+
+test("one trusted Cloud Run hop ignores spoofed prefixes and alternative IP/identity headers", () => {
+  const key = trustedContactOrigin(request(), config);
+  assert.equal(trustedContactOrigin(request({ "x-forwarded-for": "invalid-client-value, 192.0.2.1, 8.8.8.8", "x-real-ip": "9.9.9.9", forwarded: "for=9.9.9.9", "x-goog-authenticated-user-id": "forged", "x-serverless-authorization": "forged" }), config), key);
+  assert.notEqual(trustedContactOrigin(request({ "x-forwarded-for": "8.8.4.4" }), config), key);
+  assert.match(key, /^[a-f0-9]{64}$/);
+});
+
+test("IPv6 spelling and IPv4-mapped IPv6 cannot select alternate rate buckets", () => {
+  const parse = value => cloudRunClientAddress(new Headers({ "x-forwarded-for": value }));
+  assert.equal(parse("2001:4860:4860:0:0:0:0:8888"), parse("2001:4860:4860::8888"));
+  assert.equal(parse("::ffff:8.8.8.8"), parse("8.8.8.8"));
+  for (const value of ["", "unknown", "8.8.8.8,", "[2001:4860::8888]:443", "fe80::1%eth0", "x".repeat(1025)]) assert.throws(() => parse(value), /cloud_origin_unverified/);
+});
+
+test("authenticated loopback proxy preserves Origin while Host must target the pinned service", () => {
+  assert.equal(trustedContactOrigin(request({ origin: "http://127.0.0.1:3183", "sec-fetch-site": "same-origin" }), config), trustedContactOrigin(request(), config));
+  for (const overrides of [{ origin: "https://evil.example" }, { origin: "null" }, { origin: "http://127.0.0.1:3184" }, { host: "evil.example", "x-forwarded-host": new URL(cloudContactOrigin).host }, { "sec-fetch-site": "cross-site" }]) assert.throws(() => trustedContactOrigin(request(overrides), config), /origin_rejected/);
+});
+
+test("prepared resolver does not activate cloud intake or bypass PUBLIC/Vercel/emulator guards", () => {
+  const app = { appEnv: "dev", profile: "review", origin: cloudContactOrigin, vercel: false };
+  const env = { CONTACT_BACKEND: "firestore", CONTACT_FIRESTORE_PROJECT: "estrada-engineering-dev", K_SERVICE: "estrada-engineering-dev" };
+  assert.throws(() => contactConfig(app, env), /cloud_origin_unverified/);
+  assert.throws(() => contactConfig({ ...app, profile: "public" }, env), /unavailable/);
+  assert.throws(() => contactConfig(app, { ...env, VERCEL: "1" }), /unavailable/);
+});
+
+test("local loopback keeps its original bucket and never uses cloud forwarded identity", () => {
+  const local = { ...config, mode: "emulator", projectId: "demo-estrada-contact", origin: "http://127.0.0.1:3184" };
+  const req = headers => new Request(`${local.origin}/api/contact`, { headers: { origin: local.origin, host: "127.0.0.1:3184", ...headers } });
+  assert.equal(trustedContactOrigin(req({}), local), trustedContactOrigin(req({ "x-forwarded-for": "8.8.8.8", "x-real-ip": "9.9.9.9" }), local));
+  assert.throws(() => trustedContactOrigin(req({ origin: "http://127.0.0.1:3183" }), local), /origin_rejected/);
+});
