@@ -32,7 +32,7 @@ resource "google_cloudbuildv2_connection" "github_dev" {
       error_message = "Prepare the reviewed CI foundation and import the owner-consented connection first."
     }
   }
-  depends_on = [google_project_service.ci]
+  depends_on = [google_project_service.ci, google_project_service.secret_manager]
 }
 
 resource "google_cloudbuildv2_repository" "application_dev" {

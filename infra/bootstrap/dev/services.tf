@@ -1,4 +1,3 @@
-# Five adopted APIs plus the approved Artifact Registry and Cloud Run APIs.
 # Keep service management explicit; do not manage default APIs in bulk.
 resource "google_project_service" "resource_manager" {
   project            = google_project.dev.project_id
@@ -51,6 +50,19 @@ resource "google_project_service" "artifact_registry" {
 resource "google_project_service" "cloud_run" {
   project            = google_project.dev.project_id
   service            = "run.googleapis.com"
+  disable_on_destroy = false
+  deletion_policy    = "PREVENT"
+  lifecycle { prevent_destroy = true }
+}
+
+moved {
+  from = google_project_service.ci["secretmanager.googleapis.com"]
+  to   = google_project_service.secret_manager
+}
+
+resource "google_project_service" "secret_manager" {
+  project            = google_project.dev.project_id
+  service            = "secretmanager.googleapis.com"
   disable_on_destroy = false
   deletion_policy    = "PREVENT"
   lifecycle { prevent_destroy = true }

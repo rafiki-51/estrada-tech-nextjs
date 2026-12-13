@@ -29,6 +29,7 @@ export const commonFiles = Object.freeze([
   "scripts/container-entrypoint.mjs",
   "scripts/inspect-runtime-artifact.mjs",
   "src/app/about/page.tsx",
+  "src/app/api/contact/origin-probe/route.ts",
   "src/app/api/contact/route.ts",
   "src/app/blog/[slug]/page.tsx",
   "src/app/blog/page.tsx",

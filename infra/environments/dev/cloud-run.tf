@@ -60,6 +60,18 @@ resource "google_cloud_run_v2_service" "dev" {
         name  = "APP_ORIGIN"
         value = local.app_origin
       }
+      dynamic "env" {
+        for_each = var.contact_origin_probe_secret_version[*]
+        content {
+          name = "CONTACT_ORIGIN_PROBE_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = "contact-origin-probe-key"
+              version = env.value
+            }
+          }
+        }
+      }
     }
   }
 

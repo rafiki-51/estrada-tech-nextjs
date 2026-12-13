@@ -13,6 +13,25 @@ type App = { appEnv: string; profile: string; origin: string; vercel: boolean };
 export const cloudContactOrigin = "https://estrada-engineering-dev-97813242603.us-east1.run.app";
 const authenticatedProxyOrigin = "http://127.0.0.1:3183";
 
+export function contactOriginProbe(request: Request, app: App, env: NodeJS.ProcessEnv): string {
+  // Cloud Run IAM authenticates access before the request reaches this route.
+  if (app.appEnv !== "dev" || app.profile !== "review" || app.origin !== cloudContactOrigin ||
+      app.vercel || env.VERCEL !== undefined || env.VERCEL_ENV !== undefined ||
+      env.K_SERVICE !== "estrada-engineering-dev") {
+    throw new ContactFailure(404, "unavailable");
+  }
+  const hmacKey = env.CONTACT_ORIGIN_PROBE_KEY ?? "";
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(hmacKey)) {
+    throw new ContactFailure(404, "unavailable");
+  }
+  return contactOriginIdentifier(request, {
+    mode: "firestore",
+    projectId: "estrada-engineering-dev",
+    origin: cloudContactOrigin,
+    hmacKey,
+  }, "contact-origin-probe-v1:cloud-run-direct");
+}
+
 // Pinned topology: direct run.app ingress, mandatory Cloud Run IAM, exactly one
 // trusted platform hop. Google sample PR #3586 uses trust proxy = 1. Never use
 // the first XFF entry, a client-selected hop count or an unsigned identity JWT.
@@ -55,6 +74,10 @@ export function contactConfig(app: App, env: NodeJS.ProcessEnv): ContactConfig {
 }
 
 export function trustedContactOrigin(request: Request, config: ContactConfig): string {
+  return contactOriginIdentifier(request, config, "contact-origin-v1:cloud-run-direct");
+}
+
+function contactOriginIdentifier(request: Request, config: ContactConfig, cloudScope: string): string {
   // Next's internal request URL may use localhost in development even when the
   // listener is 127.0.0.1. Validate the actual Host header, never forwarded-host.
   const origin = request.headers.get("origin");
@@ -65,7 +88,7 @@ export function trustedContactOrigin(request: Request, config: ContactConfig): s
   if (config.mode === "firestore") {
     if (config.origin !== cloudContactOrigin || config.projectId !== "estrada-engineering-dev") throw new ContactFailure(503, "cloud_origin_unverified");
     const address = cloudRunClientAddress(request.headers);
-    return createHmac("sha256", config.hmacKey).update(`contact-origin-v1:cloud-run-direct:${address}`).digest("hex");
+    return createHmac("sha256", config.hmacKey).update(`${cloudScope}:${address}`).digest("hex");
   }
   const host = new URL(config.origin).hostname;
   if (!["127.0.0.1", "localhost", "[::1]"].includes(host)) throw new ContactFailure(503, "emulator_required");

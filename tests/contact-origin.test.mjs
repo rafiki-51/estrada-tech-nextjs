@@ -9,7 +9,7 @@ const nativeRequire = createRequire(import.meta.url);
 const record = { exports: {} };
 const code = ts.transpileModule(fs.readFileSync("src/lib/contact/server/policy.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 vm.runInThisContext(`(function(module,exports,require){${code}\n})`)(record, record.exports, name => name === "server-only" ? {} : nativeRequire(name));
-const { cloudRunClientAddress, trustedContactOrigin, cloudContactOrigin, contactConfig } = record.exports;
+const { cloudRunClientAddress, trustedContactOrigin, cloudContactOrigin, contactConfig, contactOriginProbe } = record.exports;
 const config = { mode: "firestore", projectId: "estrada-engineering-dev", origin: cloudContactOrigin, hmacKey: Buffer.alloc(32, 4).toString("base64") };
 const request = (overrides = {}) => new Request(`${cloudContactOrigin}/api/contact`, { headers: { host: new URL(cloudContactOrigin).host, origin: cloudContactOrigin, "x-forwarded-for": "8.8.8.8", ...overrides } });
 
@@ -38,6 +38,22 @@ test("prepared resolver does not activate cloud intake or bypass PUBLIC/Vercel/e
   assert.throws(() => contactConfig(app, env), /cloud_origin_unverified/);
   assert.throws(() => contactConfig({ ...app, profile: "public" }, env), /unavailable/);
   assert.throws(() => contactConfig(app, { ...env, VERCEL: "1" }), /unavailable/);
+});
+
+test("the temporary probe is scoped to Cloud Run DEV/REVIEW and uses a separate HMAC domain", () => {
+  const app = { appEnv: "dev", profile: "review", origin: cloudContactOrigin, vercel: false };
+  const env = { K_SERVICE: "estrada-engineering-dev", CONTACT_ORIGIN_PROBE_KEY: config.hmacKey };
+  const id = contactOriginProbe(request(), app, env);
+  assert.match(id, /^[a-f0-9]{64}$/);
+  assert.notEqual(id, trustedContactOrigin(request(), config));
+  assert.equal(contactOriginProbe(request({ "x-forwarded-for": "192.0.2.1, 8.8.8.8" }), app, env), id);
+  assert.notEqual(contactOriginProbe(request({ "x-forwarded-for": "8.8.4.4" }), app, env), id);
+  for (const override of [{ profile: "public" }, { appEnv: "prd" }, { appEnv: "local" }, { vercel: true }, { origin: "https://other.example" }]) {
+    assert.throws(() => contactOriginProbe(request(), { ...app, ...override }, env), /unavailable/);
+  }
+  for (const override of [{ VERCEL: "1" }, { VERCEL_ENV: "preview" }, { K_SERVICE: "other" }, { CONTACT_ORIGIN_PROBE_KEY: "" }]) {
+    assert.throws(() => contactOriginProbe(request(), app, { ...env, ...override }), /unavailable/);
+  }
 });
 
 test("local loopback keeps its original bucket and never uses cloud forwarded identity", () => {

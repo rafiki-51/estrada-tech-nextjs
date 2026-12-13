@@ -17,3 +17,14 @@ variable "region" {
     error_message = "This root is prepared only for the approved DEV region."
   }
 }
+
+variable "contact_origin_probe_secret_version" {
+  description = "Explicit version of the DEV probe key created outside Terraform. Null keeps the probe disabled."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.contact_origin_probe_secret_version == null || can(regex("^[1-9][0-9]*$", var.contact_origin_probe_secret_version))
+    error_message = "Use a positive numeric secret version or null to disable the probe."
+  }
+}

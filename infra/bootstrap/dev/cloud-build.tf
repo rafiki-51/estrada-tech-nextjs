@@ -29,7 +29,7 @@ locals {
 }
 
 resource "google_project_service" "ci" {
-  for_each           = local.ci_enabled ? toset(["cloudbuild.googleapis.com", "secretmanager.googleapis.com"]) : toset([])
+  for_each           = local.ci_enabled ? toset(["cloudbuild.googleapis.com"]) : toset([])
   project            = var.project_id
   service            = each.key
   disable_on_destroy = false
