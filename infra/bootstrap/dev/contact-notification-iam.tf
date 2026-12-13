@@ -24,6 +24,7 @@ resource "google_project_iam_custom_role" "contact_notification_firestore" {
   permissions = [
     "datastore.databases.get",
     "datastore.entities.get",
+    "datastore.entities.list",
     "datastore.entities.update",
   ]
   stage = "GA"

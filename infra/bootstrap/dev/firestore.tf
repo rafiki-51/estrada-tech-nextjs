@@ -74,9 +74,29 @@ resource "google_project_iam_member" "contact_firestore_runtime" {
   }
 }
 
-# No TTL or composite indexes yet. The future backend uses direct document IDs;
-# outbox remains held. Revisit only when actual worker queries/retention exist.
-# In particular, do not attach TTL to commercial records before policy approval.
+# These collection indexes support the technical notification job queries in DEV.
+resource "google_firestore_index" "contact_notification" {
+  for_each = var.firestore_dev_ready ? toset([
+    "notification.leaseUntil",
+    "notification.retryAt",
+    "notification.createdAt",
+  ]) : toset([])
+
+  project     = google_project.dev.project_id
+  database    = google_firestore_database.contact[0].name
+  collection  = "contactRequests"
+  query_scope = "COLLECTION"
+
+  dynamic "fields" {
+    for_each = ["kind", "environment", "notification.state", each.value]
+    content {
+      field_path = fields.value
+      order      = "ASCENDING"
+    }
+  }
+}
+
+# Do not attach TTL to commercial records before policy approval.
 output "firestore_dev_preparation" {
   description = "Configuration and identity only; does not imply deployment, SDK compatibility or verified live IAM."
   value = {
@@ -88,7 +108,7 @@ output "firestore_dev_preparation" {
     runtime_service_account   = google_service_account.cloudrun_runtime.email
     runtime_permissions       = local.contact_firestore_permissions
     ttl_configured            = false
-    composite_indexes_managed = false
+    composite_indexes_managed = length(google_firestore_index.contact_notification) > 0
     pitr_enabled              = false
     backup_schedule_managed   = false
   }
