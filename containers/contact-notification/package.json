@@ -1,0 +1,9 @@
+{
+  "name": "estrada-contact-notification-job",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@google-cloud/firestore": "9.4.1",
+    "zod": "4.6.6"
+  }
+}
