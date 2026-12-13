@@ -1,11 +1,11 @@
 {
     "schemaVersion":  1,
     "kind":  "existing-approved",
-    "image":  "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:03623ae45d6f0af21a6dc6df31a1642679a52fb2f35dc89cd6da51a14d45761a",
-    "decisionReference":  "Explicit owner acceptance on 2026-12-13 for DEV origin probe with both approved service hostnames; cloud intake remains blocked",
-    "sourceRevision":  "6841e928647329eae932212e16a598fe390a79fa",
+    "image":  "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:3209f1e40fec89dce4d9dbe123a6d93cbb8404221b72798fc23d348679a6e113",
+    "decisionReference":  "Explicit owner acceptance on 2026-12-13 after cloud intake risk reevaluation; authenticated DEV/REVIEW with fictitious submissions only; production prohibited",
+    "sourceRevision":  "86f7185c8be40cf403689d6b97e78322a220fc2c",
     "riskAcceptance":  {
-                           "manifestDigest":  "sha256:03623ae45d6f0af21a6dc6df31a1642679a52fb2f35dc89cd6da51a14d45761a",
+                           "manifestDigest":  "sha256:3209f1e40fec89dce4d9dbe123a6d93cbb8404221b72798fc23d348679a6e113",
                            "cves":  [
                                         "CVE-2026-146837",
                                         "CVE-2026-84243",
