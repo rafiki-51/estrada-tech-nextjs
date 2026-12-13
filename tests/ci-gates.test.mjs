@@ -135,7 +135,7 @@ test("manual versioned release pins the owner-approved DEV artifact and risk sco
   const release = JSON.parse(fs.readFileSync(new URL("../release/dev.json", import.meta.url)));
   const tfvars = JSON.parse(fs.readFileSync(new URL("../infra/environments/dev/release.auto.tfvars.json", import.meta.url)));
   assert.equal(release.kind, "existing-approved"); assert.equal(release.image, tfvars.image);
-  assert.ok(release.image.endsWith("@sha256:b96af462b23c4a05b325af1d8a9132cb297f364b9877475b003ce5f0a6fc92b0"));
+  assert.ok(release.image.endsWith("@sha256:03623ae45d6f0af21a6dc6df31a1642679a52fb2f35dc89cd6da51a14d45761a"));
   const hcl = fs.readFileSync(new URL("../infra/environments/dev/release.tf", import.meta.url), "utf8");
   assert.ok(hcl.includes(`existing_image = "${release.image}"`));
   assert.equal(release.expiresAt, "2027-01-08T00:00:00-06:00");
