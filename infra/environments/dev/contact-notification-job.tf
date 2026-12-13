@@ -1,5 +1,5 @@
 variable "contact_notification_event_id" {
-  description = "Explicitly authorized DEV technical event ID. Null disables sending."
+  description = "Explicitly authorized DEV technical event ID. Null leaves manual mode disabled."
   type        = string
   default     = null
 
@@ -12,8 +12,21 @@ variable "contact_notification_event_id" {
   }
 }
 
+variable "contact_notification_batch_enabled" {
+  description = "Enable DEV technical batch processing."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.contact_notification_batch_enabled || var.contact_notification_event_id == null
+    error_message = "Batch mode requires contact_notification_event_id to be null."
+  }
+}
+
 locals {
   contact_notification_job_name = "estrada-contact-notifications-dev"
+  contact_notification_enabled  = var.contact_notification_batch_enabled || var.contact_notification_event_id != null
   contact_notification_approval = {
     image              = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/contact-notification@sha256:ee2aa9c6309285f2d2721db7a295b0208bb1a425a2b3361f18974f4902077c29"
     expected_job_name  = "estrada-contact-notifications-dev"
@@ -69,7 +82,11 @@ resource "google_cloud_run_v2_job" "contact_notification" {
         }
         env {
           name  = "CONTACT_NOTIFICATION_ENABLED"
-          value = var.contact_notification_event_id == null ? "0" : "1"
+          value = local.contact_notification_enabled ? "1" : "0"
+        }
+        env {
+          name  = "CONTACT_NOTIFICATION_BATCH"
+          value = var.contact_notification_batch_enabled ? "1" : "0"
         }
         dynamic "env" {
           for_each = var.contact_notification_event_id[*]
@@ -102,7 +119,7 @@ resource "google_cloud_run_v2_job" "contact_notification" {
       error_message = "The digest-specific glibc risk acceptance applies only to DEV and expires on 2027-01-08 at 00:00 Costa Rica time."
     }
     precondition {
-      condition     = var.contact_notification_event_id == null || local.contact_notification_job_name == local.contact_notification_approval.expected_job_name
+      condition     = !local.contact_notification_enabled || local.contact_notification_job_name == local.contact_notification_approval.expected_job_name
       error_message = "Sending requires an approved image whose processor accepts the configured Cloud Run Job name."
     }
   }
