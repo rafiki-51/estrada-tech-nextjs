@@ -15,7 +15,7 @@ variable "contact_notification_event_id" {
 locals {
   contact_notification_job_name = "estrada-contact-notifications-dev"
   contact_notification_approval = {
-    image              = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/contact-notification@sha256:7283c015c1598a6ef8167d5fcd455053f7653a68b6db2014f1e52c26718e630f"
+    image              = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/contact-notification@sha256:ee2aa9c6309285f2d2721db7a295b0208bb1a425a2b3361f18974f4902077c29"
     expected_job_name  = "estrada-contact-notifications-dev"
     project_id         = "estrada-engineering-dev"
     environment        = "dev"
