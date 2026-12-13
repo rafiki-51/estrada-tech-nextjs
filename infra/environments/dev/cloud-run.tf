@@ -72,6 +72,18 @@ resource "google_cloud_run_v2_service" "dev" {
           }
         }
       }
+      dynamic "env" {
+        for_each = var.contact_hmac_secret_version[*]
+        content {
+          name = "CONTACT_HMAC_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = "contact-hmac-key"
+              version = env.value
+            }
+          }
+        }
+      }
     }
   }
 

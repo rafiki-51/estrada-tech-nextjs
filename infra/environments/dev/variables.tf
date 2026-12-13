@@ -28,3 +28,14 @@ variable "contact_origin_probe_secret_version" {
     error_message = "Use a positive numeric secret version or null to disable the probe."
   }
 }
+
+variable "contact_hmac_secret_version" {
+  description = "Explicit version of the DEV contact HMAC key created outside Terraform. Null leaves CONTACT_HMAC_KEY unset."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.contact_hmac_secret_version == null || can(regex("^[1-9][0-9]*$", var.contact_hmac_secret_version))
+    error_message = "Use a positive numeric secret version or null to omit CONTACT_HMAC_KEY."
+  }
+}
