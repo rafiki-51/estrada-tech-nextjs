@@ -9,7 +9,11 @@ const eventIdSchema = z.string().length(47).regex(/^notify-dev-[a-f0-9]{8}-[a-f0
 const minute = 60_000;
 const windowMs = 60 * minute;
 const sendTimeout = 10_000;
+// Leave 15 seconds of the 60-second task timeout for sending and finalizing.
+const batchClaimBudget = 45_000;
 const maxAttempts = 4;
+const technicalKind = "contact-notification-technical-v1";
+const collectionName = "contactRequests";
 const timestamp = z.number().int().nonnegative();
 const progress = {
   attempts: z.number().int().min(1).max(maxAttempts),
@@ -25,6 +29,10 @@ const notificationSchema = z.discriminatedUnion("state", [
 
 export function jobConfig(env) {
   const event = eventIdSchema.safeParse(env.CONTACT_NOTIFICATION_EVENT_ID);
+  const batch = env.CONTACT_NOTIFICATION_BATCH === "1";
+  const validSelection = batch
+    ? env.CONTACT_NOTIFICATION_EVENT_ID === undefined
+    : (env.CONTACT_NOTIFICATION_BATCH === undefined || env.CONTACT_NOTIFICATION_BATCH === "0") && event.success;
   const overrides = [
     "K_SERVICE", "VERCEL", "VERCEL_ENV", "FIRESTORE_EMULATOR_HOST",
     "GOOGLE_APPLICATION_CREDENTIALS", "google_application_credentials",
@@ -35,11 +43,11 @@ export function jobConfig(env) {
       env.CLOUD_RUN_JOB !== jobName || !env.CLOUD_RUN_EXECUTION || env.CLOUD_RUN_TASK_COUNT !== "1" ||
       env.CLOUD_RUN_TASK_INDEX !== "0" || env.CONTACT_FIRESTORE_PROJECT !== projectId ||
       env.CONTACT_NOTIFICATION_ENABLED !== "1" || overrides.some(name => env[name] !== undefined) ||
-      !event.success || !/^re_[A-Za-z0-9_-]+$/.test(env.CONTACT_RESEND_API_KEY ?? "") ||
+      !validSelection || !/^re_[A-Za-z0-9_-]+$/.test(env.CONTACT_RESEND_API_KEY ?? "") ||
       /\s/.test(env.CONTACT_RESEND_API_KEY)) {
     throw new Error("notification_configuration_unavailable");
   }
-  return { eventId: event.data, apiKey: env.CONTACT_RESEND_API_KEY };
+  return { batch, eventId: event.data, apiKey: env.CONTACT_RESEND_API_KEY };
 }
 
 export function resendSender(apiKey, request = fetch) {
@@ -78,7 +86,7 @@ export function resendSender(apiKey, request = fetch) {
 }
 
 function authorizedEvent(data, eventId) {
-  return data?.kind === "contact-notification-technical-v1" && data.environment === "dev" &&
+  return data?.kind === technicalKind && data.environment === "dev" &&
     data.notification?.eventId === eventId;
 }
 
@@ -89,9 +97,9 @@ function finish(transaction, ref, eventId, progress, state, now, providerId) {
   return state;
 }
 
-export async function processContactNotification({ db, eventId, send, clock = Date.now }) {
+export async function processContactNotification({ db, eventId, send, clock = Date.now, canClaim }) {
   if (!eventIdSchema.safeParse(eventId).success) return "ineligible";
-  const ref = db.collection("contactRequests").doc(eventId);
+  const ref = db.collection(collectionName).doc(eventId);
   const body = JSON.stringify({
     from: "notifications@notify.estradatechsolutions.com",
     to: ["rafael.estrada@estradatechsolutions.com"],
@@ -106,6 +114,12 @@ export async function processContactNotification({ db, eventId, send, clock = Da
     const parsed = notificationSchema.safeParse(data.notification);
     if (!parsed.success) return "ineligible";
     const current = parsed.data;
+    if (canClaim) {
+      if (!canClaim()) return "budget_exhausted";
+      if (current.state === "queued" && !timestamp.safeParse(data.notification.createdAt).success) {
+        return "ineligible";
+      }
+    }
     const now = clock();
     if (current.state === "processing" && current.leaseUntil > now) return "waiting";
     const ambiguous = current.state === "processing" || current.ambiguous === true;
@@ -154,12 +168,49 @@ export async function processContactNotification({ db, eventId, send, clock = Da
   });
 }
 
+export async function processContactNotificationBatch({
+  db, send, clock = Date.now, elapsedClock = () => performance.now(),
+}) {
+  const startedAt = elapsedClock();
+  const canClaim = () => elapsedClock() - startedAt < batchClaimBudget;
+  const now = clock();
+  const technicalEvents = db.collection(collectionName)
+    .where("kind", "==", technicalKind)
+    .where("environment", "==", "dev");
+  const queries = [
+    technicalEvents.where("notification.state", "==", "processing")
+      .where("notification.leaseUntil", "<=", now).orderBy("notification.leaseUntil"),
+    technicalEvents.where("notification.state", "==", "retry")
+      .where("notification.retryAt", "<=", now).orderBy("notification.retryAt"),
+    technicalEvents.where("notification.state", "==", "queued").orderBy("notification.createdAt"),
+  ];
+  const snapshots = await Promise.all(queries.map(query => query.limit(1).select().get()));
+  const eventIds = new Set(snapshots.flatMap(snapshot => snapshot.docs.map(doc => doc.id)));
+  const statuses = [];
+  for (const eventId of eventIds) {
+    if (!canClaim()) {
+      statuses.push("budget_exhausted");
+      break;
+    }
+    const status = await processContactNotification({ db, eventId, send, clock, canClaim });
+    statuses.push(status);
+    if (status === "budget_exhausted") break;
+  }
+  return statuses;
+}
+
 async function main() {
-  const { eventId, apiKey } = jobConfig(process.env);
+  const { batch, eventId, apiKey } = jobConfig(process.env);
   const db = new Firestore({ projectId, databaseId: "(default)" });
   try {
-    const status = await processContactNotification({ db, eventId, send: resendSender(apiKey) });
-    console.info(`contact_notification: ${status}`);
+    const send = resendSender(apiKey);
+    if (batch) {
+      const statuses = await processContactNotificationBatch({ db, send });
+      console.info("contact_notification_batch:", JSON.stringify(statuses));
+    } else {
+      const status = await processContactNotification({ db, eventId, send });
+      console.info(`contact_notification: ${status}`);
+    }
   } finally {
     await db.terminate();
   }
