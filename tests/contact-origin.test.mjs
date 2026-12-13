@@ -11,7 +11,9 @@ const code = ts.transpileModule(fs.readFileSync("src/lib/contact/server/policy.t
 vm.runInThisContext(`(function(module,exports,require){${code}\n})`)(record, record.exports, name => name === "server-only" ? {} : nativeRequire(name));
 const { cloudRunClientAddress, trustedContactOrigin, cloudContactOrigin, contactConfig, contactOriginProbe } = record.exports;
 const config = { mode: "firestore", projectId: "estrada-engineering-dev", origin: cloudContactOrigin, hmacKey: Buffer.alloc(32, 4).toString("base64") };
-const request = (overrides = {}) => new Request(`${cloudContactOrigin}/api/contact`, { headers: { host: new URL(cloudContactOrigin).host, origin: cloudContactOrigin, "x-forwarded-for": "8.8.8.8", ...overrides } });
+const alternateOrigin = "https://estrada-engineering-dev-wnjpeif3vq-ue.a.run.app";
+const proxyOrigin = "http://127.0.0.1:3183";
+const request = (overrides = {}, serviceOrigin = cloudContactOrigin) => new Request(`${serviceOrigin}/api/contact`, { headers: { host: new URL(serviceOrigin).host, origin: serviceOrigin, "x-forwarded-for": "8.8.8.8", ...overrides } });
 
 test("one trusted Cloud Run hop ignores spoofed prefixes and alternative IP/identity headers", () => {
   const key = trustedContactOrigin(request(), config);
@@ -27,9 +29,30 @@ test("IPv6 spelling and IPv4-mapped IPv6 cannot select alternate rate buckets", 
   for (const value of ["", "unknown", "8.8.8.8,", "[2001:4860::8888]:443", "fe80::1%eth0", "x".repeat(1025)]) assert.throws(() => parse(value), /cloud_origin_unverified/);
 });
 
-test("authenticated loopback proxy preserves Origin while Host must target the pinned service", () => {
-  assert.equal(trustedContactOrigin(request({ origin: "http://127.0.0.1:3183", "sec-fetch-site": "same-origin" }), config), trustedContactOrigin(request(), config));
-  for (const overrides of [{ origin: "https://evil.example" }, { origin: "null" }, { origin: "http://127.0.0.1:3184" }, { host: "evil.example", "x-forwarded-host": new URL(cloudContactOrigin).host }, { "sec-fetch-site": "cross-site" }]) assert.throws(() => trustedContactOrigin(request(overrides), config), /origin_rejected/);
+test("both exact service hosts accept their own Origin and the authenticated loopback proxy", () => {
+  const id = trustedContactOrigin(request(), config);
+  for (const serviceOrigin of [cloudContactOrigin, alternateOrigin]) {
+    assert.equal(trustedContactOrigin(request({}, serviceOrigin), config), id);
+    assert.equal(trustedContactOrigin(request({ origin: proxyOrigin, "sec-fetch-site": "same-origin" }, serviceOrigin), config), id);
+  }
+});
+
+test("cloud rejects mismatched origins, unexpected hosts and cross-site requests", () => {
+  for (const overrides of [
+    { origin: alternateOrigin },
+    { origin: "https://evil.example" },
+    { origin: "null" },
+    { origin: "http://127.0.0.1:3184" },
+    { host: "evil.example", "x-forwarded-host": new URL(alternateOrigin).host },
+    { host: `${new URL(alternateOrigin).host}.evil.example`, origin: proxyOrigin },
+    { host: "127.0.0.1:3183", origin: proxyOrigin },
+    { origin: proxyOrigin, "sec-fetch-site": "cross-site" },
+  ]) {
+    assert.throws(() => trustedContactOrigin(request(overrides), config), /origin_rejected/);
+  }
+  const missingHost = request();
+  missingHost.headers.delete("host");
+  assert.throws(() => trustedContactOrigin(missingHost, config), /origin_rejected/);
 });
 
 test("prepared resolver does not activate cloud intake or bypass PUBLIC/Vercel/emulator guards", () => {
@@ -46,6 +69,7 @@ test("the temporary probe is scoped to Cloud Run DEV/REVIEW and uses a separate 
   const id = contactOriginProbe(request(), app, env);
   assert.match(id, /^[a-f0-9]{64}$/);
   assert.notEqual(id, trustedContactOrigin(request(), config));
+  assert.equal(contactOriginProbe(request({ origin: proxyOrigin, "sec-fetch-site": "same-origin" }, alternateOrigin), app, env), id);
   assert.equal(contactOriginProbe(request({ "x-forwarded-for": "192.0.2.1, 8.8.8.8" }), app, env), id);
   assert.notEqual(contactOriginProbe(request({ "x-forwarded-for": "8.8.4.4" }), app, env), id);
   for (const override of [{ profile: "public" }, { appEnv: "prd" }, { appEnv: "local" }, { vercel: true }, { origin: "https://other.example" }]) {

@@ -11,6 +11,10 @@ export class ContactFailure extends Error {
 export type ContactConfig = { mode: "emulator" | "firestore"; projectId: string; origin: string; hmacKey: string; emulatorHost?: string };
 type App = { appEnv: string; profile: string; origin: string; vercel: boolean };
 export const cloudContactOrigin = "https://estrada-engineering-dev-97813242603.us-east1.run.app";
+const cloudContactOrigins = new Map([
+  ["estrada-engineering-dev-97813242603.us-east1.run.app", cloudContactOrigin],
+  ["estrada-engineering-dev-wnjpeif3vq-ue.a.run.app", "https://estrada-engineering-dev-wnjpeif3vq-ue.a.run.app"],
+]);
 const authenticatedProxyOrigin = "http://127.0.0.1:3183";
 
 export function contactOriginProbe(request: Request, app: App, env: NodeJS.ProcessEnv): string {
@@ -78,20 +82,24 @@ export function trustedContactOrigin(request: Request, config: ContactConfig): s
 }
 
 function contactOriginIdentifier(request: Request, config: ContactConfig, cloudScope: string): string {
-  // Next's internal request URL may use localhost in development even when the
-  // listener is 127.0.0.1. Validate the actual Host header, never forwarded-host.
   const origin = request.headers.get("origin");
-  const allowedOrigin = origin === config.origin || (config.mode === "firestore" && config.origin === cloudContactOrigin && origin === authenticatedProxyOrigin);
-  if (!allowedOrigin || (request.headers.get("host") ?? new URL(request.url).host) !== new URL(config.origin).host) throw new ContactFailure(403, "origin_rejected");
+  const requestHost = request.headers.get("host");
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite && fetchSite !== "same-origin") throw new ContactFailure(403, "origin_rejected");
   if (config.mode === "firestore") {
     if (config.origin !== cloudContactOrigin || config.projectId !== "estrada-engineering-dev") throw new ContactFailure(503, "cloud_origin_unverified");
+    const serviceOrigin = requestHost === null ? undefined : cloudContactOrigins.get(requestHost);
+    if (!serviceOrigin || (origin !== serviceOrigin && origin !== authenticatedProxyOrigin)) {
+      throw new ContactFailure(403, "origin_rejected");
+    }
     const address = cloudRunClientAddress(request.headers);
     return createHmac("sha256", config.hmacKey).update(`${cloudScope}:${address}`).digest("hex");
   }
-  const host = new URL(config.origin).hostname;
-  if (!["127.0.0.1", "localhost", "[::1]"].includes(host)) throw new ContactFailure(503, "emulator_required");
+  const localOrigin = new URL(config.origin);
+  if (origin !== config.origin || (requestHost ?? new URL(request.url).host) !== localOrigin.host) {
+    throw new ContactFailure(403, "origin_rejected");
+  }
+  if (!["127.0.0.1", "localhost", "[::1]"].includes(localOrigin.hostname)) throw new ContactFailure(503, "emulator_required");
   // The approved local launcher binds to loopback. All local callers share one
   // conservative bucket; forwarded headers never select a different identity.
   return createHmac("sha256", config.hmacKey).update("contact-origin-v1:loopback").digest("hex");
