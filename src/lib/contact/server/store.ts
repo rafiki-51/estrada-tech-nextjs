@@ -16,8 +16,7 @@ export function contactFirestore(config: ContactConfig): Firestore {
       const endpoint = emulatorEndpoint(config.emulatorHost ?? "");
       client = new Firestore({ projectId: config.projectId, databaseId: "(default)", host: endpoint.host, port: endpoint.port, ssl: false });
     } else {
-      // Cloud Run metadata ADC only. policy.ts prevents selection until trusted
-      // source identification has been verified; no credential file is loaded.
+      // Use ADC from the Cloud Run runtime service account.
       client = new Firestore({ projectId: config.projectId, databaseId: "(default)" });
     }
     clients.set(key, client);

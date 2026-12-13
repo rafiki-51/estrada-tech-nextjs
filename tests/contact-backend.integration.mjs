@@ -45,14 +45,14 @@ function req(body, key = randomUUID(), overrides = {}) {
 }
 const unavailable = (a, e) => assert.throws(() => policy.contactConfig(a, e), /unavailable|emulator_required|cloud_origin_unverified/);
 
-test("configuration closes PUBLIC, Vercel, absent/remote emulator and unverified cloud before ADC", () => {
+test("configuration closes PUBLIC, Vercel, absent/remote emulator and cloud without a key before ADC", () => {
   unavailable({ ...app, profile: "public" }, env);
   unavailable(app, { ...env, VERCEL: "1" });
   unavailable(app, { ...env, FIRESTORE_EMULATOR_HOST: undefined });
   unavailable(app, { ...env, FIRESTORE_EMULATOR_HOST: "firestore.googleapis.com:443" });
   unavailable(app, { ...env, CONTACT_FIRESTORE_PROJECT: "estrada-engineering-dev" });
   unavailable(app, { ...env, CONTACT_BACKEND: undefined });
-  unavailable({ ...app, appEnv: "dev" }, { CONTACT_BACKEND: "firestore", CONTACT_FIRESTORE_PROJECT: "estrada-engineering-dev", K_SERVICE: "estrada-engineering-dev" });
+  unavailable({ ...app, appEnv: "dev", origin: policy.cloudContactOrigin }, { K_SERVICE: "estrada-engineering-dev" });
   const first = policy.trustedContactOrigin(req({}), cfg);
   assert.equal(policy.trustedContactOrigin(req({}, undefined, { "x-forwarded-for": "203.0.113.12, 10.0.0.1", "x-real-ip": "8.8.8.8" }), cfg), first);
 });
