@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, createHmac } from "node:crypto";
-import { Firestore } from "@google-cloud/firestore";
+import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { PRIVACY_NOTICE } from "../schema";
 import { ContactFailure, emulatorEndpoint, type ContactConfig } from "./policy";
 import type { ContactValues, ContactSource } from "@/types/contact";
@@ -32,6 +32,11 @@ function activeTimes(data: Limit | undefined, now: number): number[] {
 function wait(times: number[], now: number): number {
   return Math.max(1, Math.ceil((times[0] + 15 * MINUTE - now) / 1000));
 }
+// expiresAt only prepares physical cleanup (no TTL policy yet), one day after the
+// window closes. Admission must never read it: times and day remain authoritative.
+function windowExpiry(times: number[]): Timestamp {
+  return Timestamp.fromMillis(Math.max(...times) + 15 * MINUTE + DAY);
+}
 
 // Independent admission commit: malformed payloads, conflicts and retries count
 // as attempts and cannot be refunded by a later transaction rollback.
@@ -41,7 +46,8 @@ export async function recordContactAttempt(db: Firestore, origin: string, now = 
     const snapshot = await tx.get(ref);
     const times = activeTimes(snapshot.data(), now);
     if (times.length >= 30) throw new ContactFailure(429, "rate_limited", wait(times, now));
-    tx.set(ref, { kind: "attempts-15m", times: [...times, now], updatedAt: now });
+    const recorded = [...times, now];
+    tx.set(ref, { kind: "attempts-15m", times: recorded, updatedAt: now, expiresAt: windowExpiry(recorded) });
   }, { maxAttempts: 5 });
 }
 
@@ -75,8 +81,9 @@ export async function persistContact(db: Firestore, input: ContactValues, source
       idempotency: { version: 1, payloadHash, validUntil: now + 7 * DAY },
       notification: { state: "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },
     });
-    tx.set(short, { kind: "new-15m", times: [...times, now], updatedAt: now });
-    tx.set(daily, { kind: "new-day-utc", day, count: count + 1, updatedAt: now });
+    const recorded = [...times, now];
+    tx.set(short, { kind: "new-15m", times: recorded, updatedAt: now, expiresAt: windowExpiry(recorded) });
+    tx.set(daily, { kind: "new-day-utc", day, count: count + 1, updatedAt: now, expiresAt: Timestamp.fromMillis((day + 2) * DAY) });
     return { reference: requestId, duplicate: false };
   }, { maxAttempts: 5 });
 }

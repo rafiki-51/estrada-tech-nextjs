@@ -107,6 +107,108 @@ test("concurrent new quota never exceeds five and rejection leaves no request", 
   assert.equal((await db.doc(`contactLimits/new-day-v1-${origin}`).get()).data().count, 5);
 });
 
+const { Timestamp } = nativeRequire("@google-cloud/firestore");
+const MINUTE = 60_000, DAY = 86_400_000;
+const limit = (kind, origin) => db.doc(`contactLimits/${kind}-v1-${origin}`);
+const read = async ref => (await ref.get()).data();
+const attempt = (origin, now) => store.recordContactAttempt(db, origin, now);
+const create = (origin, now, key = randomUUID()) => store.persistContact(db, valid, undefined, privacyVersion, key, origin, cfg.hmacKey, now);
+const limited = e => e.status === 429 && e.code === "rate_limited";
+function assertExpiry(data, expected) {
+  assert.ok(data.expiresAt instanceof Timestamp);
+  assert.equal(data.expiresAt.toMillis(), expected);
+}
+
+test("limit documents expire 24 hours after their window; only recorded writes extend them", async () => {
+  const origin = randomUUID(), now = 20_000 * DAY + 123, key = randomUUID();
+  const attempts = limit("attempts", origin), short = limit("new-15m", origin), daily = limit("new-day", origin);
+  await attempt(origin, now); await create(origin, now, key);
+  assertExpiry(await read(attempts), now + 15 * MINUTE + DAY);
+  assertExpiry(await read(short), now + 15 * MINUTE + DAY);
+  assertExpiry(await read(daily), 20_002 * DAY);
+
+  const before = [await read(short), await read(daily)];
+  assert.equal((await create(origin, now + 1, key)).duplicate, true);
+  assert.deepEqual([await read(short), await read(daily)], before);
+
+  for (let i = 1; i < 30; i++) await attempt(origin, now + i);
+  for (let i = 1; i < 5; i++) await create(origin, now + i);
+  assertExpiry(await read(attempts), now + 29 + 15 * MINUTE + DAY);
+  assertExpiry(await read(short), now + 4 + 15 * MINUTE + DAY);
+  assertExpiry(await read(daily), 20_002 * DAY);
+
+  const full = [await read(attempts), await read(short), await read(daily)];
+  await assert.rejects(attempt(origin, now + MINUTE), limited);
+  await assert.rejects(create(origin, now + MINUTE), limited);
+  assert.deepEqual([await read(attempts), await read(short), await read(daily)], full);
+});
+
+test("an instance with a late clock never shortens the expiry of a later recorded attempt", async () => {
+  const origin = randomUUID(), now = 20_000 * DAY + 5000;
+  await attempt(origin, now); await attempt(origin, now - 1000);
+  assertExpiry(await read(limit("attempts", origin)), now + 15 * MINUTE + DAY);
+});
+
+test("UTC midnight restarts the daily count and expiry while the rolling window continues", async () => {
+  const origin = randomUUID(), midnight = 20_001 * DAY;
+  await create(origin, midnight - 1);
+  const last = await read(limit("new-day", origin));
+  assert.equal(last.day, 20_000); assertExpiry(last, midnight + DAY);
+  await create(origin, midnight);
+  const next = await read(limit("new-day", origin));
+  assert.equal(next.day, 20_001); assert.equal(next.count, 1); assertExpiry(next, midnight + 2 * DAY);
+  const short = await read(limit("new-15m", origin));
+  assert.deepEqual(short.times, [midnight - 1, midnight]); assertExpiry(short, midnight + 15 * MINUTE + DAY);
+});
+
+test("limits ignore expiresAt: historical, past and future values never change admission", async () => {
+  const now = 20_000 * DAY + 2 * 60 * MINUTE;
+  const past = Timestamp.fromMillis(now - DAY), future = Timestamp.fromMillis(now + 30 * DAY);
+  for (const expiresAt of [undefined, past, future]) {
+    const origin = randomUUID(), extra = expiresAt ? { expiresAt } : {};
+    const attempts = limit("attempts", origin), short = limit("new-15m", origin), daily = limit("new-day", origin);
+    const time = now - MINUTE, reopened = time + 15 * MINUTE;
+    const full = { kind: "attempts-15m", times: Array(30).fill(time), updatedAt: time, ...extra };
+    await attempts.set(full);
+    await assert.rejects(attempt(origin, now), limited);
+    assert.deepEqual(await read(attempts), full);
+    await attempt(origin, reopened);
+    assert.deepEqual((await read(attempts)).times, [reopened]);
+    assertExpiry(await read(attempts), reopened + 15 * MINUTE + DAY);
+
+    await short.set({ kind: "new-15m", times: Array(5).fill(time), updatedAt: time, ...extra });
+    await daily.set({ kind: "new-day-utc", day: 20_000, count: 19, updatedAt: time, ...extra });
+    await assert.rejects(create(origin, now), limited);
+    assert.equal((await read(daily)).count, 19);
+    await create(origin, reopened);
+    assertExpiry(await read(short), reopened + 15 * MINUTE + DAY);
+    assert.equal((await read(daily)).count, 20); assertExpiry(await read(daily), 20_002 * DAY);
+    // Only the daily limit is exhausted here.
+    await assert.rejects(create(origin, reopened + 1), limited);
+    assert.equal((await read(short)).times.length, 1);
+  }
+});
+
+test("concurrent writes keep both limits and an expiry consistent with the recorded times", async () => {
+  const origin = randomUUID(), now = 20_000 * DAY + 60 * MINUTE;
+  const attempts = limit("attempts", origin);
+  await attempts.set({ kind: "attempts-15m", times: Array(28).fill(now), updatedAt: now });
+  const run = async (size, action) => {
+    const results = await Promise.allSettled(Array.from({ length: size }, (_, i) => action(now + i + 1)));
+    for (const r of results) if (r.status === "rejected") assert.ok(limited(r.reason));
+    return results.filter(r => r.status === "fulfilled").length;
+  };
+  assert.equal(await run(4, time => attempt(origin, time)), 2);
+  assert.equal(await run(6, time => create(origin, time)), 5);
+  for (const [ref, size] of [[attempts, 30], [limit("new-15m", origin), 5]]) {
+    const data = await read(ref);
+    assert.equal(data.times.length, size);
+    assertExpiry(data, Math.max(...data.times) + 15 * MINUTE + DAY);
+  }
+  const daily = await read(limit("new-day", origin));
+  assert.equal(daily.count, 5); assertExpiry(daily, 20_002 * DAY);
+});
+
 test("real handler validates server-side, bounds body, charges invalid attempts and sanitizes responses", async () => {
   assert.equal((await handler.contactStatus(app, env)).status, 200);
   assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }, undefined, { origin: "https://evil.example" }), app, env)).status, 403);
