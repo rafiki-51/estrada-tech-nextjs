@@ -1,0 +1,31 @@
+.page { padding-block: 64px 80px; }
+.page p, .page li { color: #bdcce0; line-height: 1.8; }
+.page a { color: #9ac8ff; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.page a:hover { color: #c4e0ff; }
+.hero { max-width: 850px; padding-bottom: 2rem; }
+.hero h1 { font-size: clamp(2.35rem, 4.8vw, 4rem); font-weight: 600; letter-spacing: -.045em; line-height: 1.15; }
+.page .lead { font-size: 1.2rem; max-width: 48rem; margin-top: 1.5rem; }
+.page .version { color: #aebfd5; font-size: .9rem; margin-top: 1rem; }
+.draftNotice { background: #292819; border: 1px solid #bfa765; border-radius: 8px; padding: 1.5rem; margin-bottom: 3rem; }
+.draftNotice h2 { color: #f0dfa9; font-size: 1.25rem; font-weight: 600; margin-bottom: .6rem; }
+.page .draftNotice p, .page .draftNotice li { color: #f0dfa9; }
+.draftNotice p + p { margin-top: .8rem; }
+.draftNotice ul, .section ul { list-style: disc; padding-left: 1.3rem; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 3rem; align-items: start; }
+.toc { border: 1px solid #36557b; border-radius: 12px; background: #111f33; padding: 1.5rem; }
+.toc h2 { font-size: 1.05rem; font-weight: 600; margin-bottom: .8rem; }
+.toc ol { list-style: decimal; padding-left: 1.6rem; }
+.toc li { padding-block: .25rem; }
+.section { display: grid; gap: 1rem; padding-block: 2rem; border-top: 1px solid #344962; scroll-margin-top: 1rem; }
+.section:first-child { border-top: 0; padding-top: 0; }
+.section h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
+.section li + li { margin-top: .4rem; }
+.note { border-left: 2px solid; padding-left: 1.25rem; }
+.note strong { color: #edf5ff; font-weight: 600; }
+.current { border-color: #83baff; }
+.planned { border-color: #bfa765; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; } }
+@media (max-width: 600px) {
+  .page { padding-block: 36px 56px; }
+  .draftNotice, .toc { padding: 1.25rem; }
+}
