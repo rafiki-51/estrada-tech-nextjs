@@ -8,6 +8,18 @@ import { candidates, assertPublicText, inspectArtifact } from "../scripts/inspec
 
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
 for (const key of ["APP_ENV", "APP_BUILD_PROFILE", "APP_ORIGIN", "NODE_ENV", "VERCEL", "VERCEL_ENV", "VERCEL_URL"]) delete env[key];
+// This suite never uses a contact backend. Deleting these keys is not enough:
+// the launcher and Next.js load .env files, which only fill undefined variables.
+// Any CONTACT_BACKEND other than "emulator"/"firestore" fails closed in contactConfig().
+const contactIsolation = {
+  CONTACT_BACKEND: "disabled",
+  CONTACT_FIRESTORE_PROJECT: "", CONTACT_HMAC_KEY: "", FIRESTORE_EMULATOR_HOST: "", K_SERVICE: "",
+  GOOGLE_APPLICATION_CREDENTIALS: "", GOOGLE_IMPERSONATE_SERVICE_ACCOUNT: "", CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT: "",
+  GCE_METADATA_HOST: "", GCE_METADATA_IP: "",
+};
+// Windows variable names are case-insensitive: drop inherited variants first.
+for (const key of Object.keys(env)) if (Object.hasOwn(contactIsolation, key.toUpperCase())) delete env[key];
+Object.assign(env, contactIsolation);
 const report = [];
 async function command(args, overrides = {}, expected = 0) {
   const child = spawn(process.execPath, ["scripts/app.mjs", ...args], { env: { ...env, ...overrides }, stdio: ["ignore", "pipe", "pipe"] });
@@ -48,7 +60,7 @@ async function serve(profile, overrides = {}) {
         assert.ok(!/<form\b|type="submit"/.test(text));
         // useSearchParams is behind Suspense: review HTML contains its fallback;
         // hydration of the actual form requires the separate isolated browser check.
-        assert.equal(text.includes("Preparando la revisión local"), profile === "review");
+        assert.equal(text.includes("Preparando el formulario de revisión"), profile === "review");
         if (profile === "public") assert.ok(!text.includes('role="form"'));
       }
     }
@@ -63,7 +75,11 @@ async function serve(profile, overrides = {}) {
       const response = await fetch(`${base}/projects/${project.slug}`);
       assert.equal(response.status, profile === "review" ? 200 : 404, project.slug);
     }
-    for (const route of ["/projects/academic-system", "/projects/not-authorized", "/api/contact"]) assert.equal((await fetch(`${base}${route}`)).status, 404, route);
+    for (const route of ["/projects/academic-system", "/projects/not-authorized"]) assert.equal((await fetch(`${base}${route}`)).status, 404, route);
+    // Without a backend, REVIEW reports it as unavailable; PUBLIC and Vercel hide it.
+    const contactStatus = await fetch(`${base}/api/contact`);
+    assert.equal(contactStatus.status, profile === "review" ? 503 : 404, "/api/contact");
+    assert.deepEqual(await contactStatus.json(), { enabled: false });
     for (const route of ["/projects/amipet", "/projects/event-management-platform"]) {
       const redirect = await fetch(`${base}${route}`, { redirect: "manual" });
       assert.equal(redirect.status, 308);

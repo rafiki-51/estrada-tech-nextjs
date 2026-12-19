@@ -21,7 +21,7 @@ export default async function ContactPage() {
   let formReview = null;
   if (localReview) {
     const { ContactFormEntry } = await import("@/components/contact/ContactFormEntry");
-    formReview = <Suspense fallback={<p className={styles.reviewNotice}>Preparando la revisión local. No se envían ni almacenan datos.</p>}><ContactFormEntry /></Suspense>;
+    formReview = <Suspense fallback={<p className={styles.reviewNotice}>Preparando el formulario de revisión. Usá exclusivamente datos ficticios.</p>}><ContactFormEntry /></Suspense>;
   }
   return <div className={styles.page}>
     <ContactHero />

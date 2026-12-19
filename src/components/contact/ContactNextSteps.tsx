@@ -2,7 +2,7 @@ import styles from "./contact.module.css";
 
 export function ContactNextSteps({ localReview }: { localReview: boolean }) {
   const steps = localReview ? [
-    ["Recepción", "El futuro formulario registrará la solicitud. La revisión local actual no envía ni guarda datos."],
+    ["Recepción", "El futuro formulario registrará la solicitud. La revisión actual admite únicamente datos ficticios de prueba."],
     ["Contexto", "La atención comenzará por revisar la necesidad y el alcance planteados."],
     ["Conversación", "El seguimiento permitirá aclarar detalles y evaluar un posible siguiente paso."],
   ] : [

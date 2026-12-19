@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, createHmac } from "node:crypto";
 import { Firestore } from "@google-cloud/firestore";
+import { PRIVACY_NOTICE } from "../schema";
 import { ContactFailure, emulatorEndpoint, type ContactConfig } from "./policy";
 import type { ContactValues, ContactSource } from "@/types/contact";
 
@@ -44,9 +45,9 @@ export async function recordContactAttempt(db: Firestore, origin: string, now = 
   }, { maxAttempts: 5 });
 }
 
-export async function persistContact(db: Firestore, input: ContactValues, source: ContactSource | undefined, key: string, origin: string, hmacKey: string, now = Date.now()) {
+export async function persistContact(db: Firestore, input: ContactValues, source: ContactSource | undefined, privacyVersion: string, key: string, origin: string, hmacKey: string, now = Date.now(), currentVersion: string = PRIVACY_NOTICE.version) {
   const requestId = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
-  const payloadHash = createHmac("sha256", hmacKey).update(JSON.stringify({ version: 1, ...input, source: source ?? null, privacy: "review-v1" })).digest("hex");
+  const payloadHash = createHmac("sha256", hmacKey).update(JSON.stringify({ version: 1, ...input, source: source ?? null, privacy: privacyVersion })).digest("hex");
   const request = db.collection("contactRequests").doc(requestId);
   const short = db.collection("contactLimits").doc(`new-15m-v1-${origin}`);
   const daily = db.collection("contactLimits").doc(`new-day-v1-${origin}`);
@@ -59,6 +60,8 @@ export async function persistContact(db: Firestore, input: ContactValues, source
       if (data.idempotency.payloadHash !== payloadHash) throw new ContactFailure(409, "idempotency_conflict");
       return { reference: requestId, duplicate: true };
     }
+    // After the lookup: a retry of a stored request must survive a version change.
+    if (privacyVersion !== currentVersion) throw new ContactFailure(409, "privacy_version_outdated");
     const [shortSnapshot, dailySnapshot] = await tx.getAll(short, daily);
     const times = activeTimes(shortSnapshot.data(), now);
     const priorDaily = dailySnapshot.data() as Limit | undefined;
@@ -68,7 +71,7 @@ export async function persistContact(db: Firestore, input: ContactValues, source
     tx.create(request, {
       schemaVersion: 1, reference: requestId, ...input, source: source ?? null,
       createdAt: now, updatedAt: now, businessStatus: "new", closeOutcome: null,
-      privacy: { acceptedAt: now, noticeVersion: "review-v1", mode: "test" },
+      privacy: { acceptedAt: now, noticeVersion: privacyVersion, mode: "test" },
       idempotency: { version: 1, payloadHash, validUntil: now + 7 * DAY },
       notification: { state: "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },
     });

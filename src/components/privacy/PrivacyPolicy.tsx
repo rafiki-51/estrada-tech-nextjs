@@ -19,6 +19,7 @@ export function PrivacyPolicy() {
       <h1 id="privacy-title">Política de privacidad</h1>
       <p className={styles.lead}>{privacyPolicy.intro}</p>
       <p className={styles.version}>{privacyPolicy.version} · Sin fecha de entrada en vigor</p>
+      <p className={styles.version}>Identificador del aviso de prueba vinculado: {privacyPolicy.noticeVersion}</p>
     </header>
     <aside className={styles.draftNotice} aria-labelledby="privacy-draft-title">
       <h2 id="privacy-draft-title">Borrador no vigente</h2>

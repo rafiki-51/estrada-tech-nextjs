@@ -1,10 +1,10 @@
 import "server-only";
 import { z } from "zod";
-import { contactSchema } from "../schema";
+import { contactSchema, privacyVersionSchema } from "../schema";
 import { ContactFailure, contactConfig, trustedContactOrigin } from "./policy";
 import { contactFirestore, persistContact, recordContactAttempt } from "./store";
 
-const bodySchema = z.strictObject({ values: contactSchema, source: z.enum(["home", "service", "portfolio"]).optional() });
+const bodySchema = z.strictObject({ values: contactSchema, privacyVersion: privacyVersionSchema, source: z.enum(["home", "service", "portfolio"]).optional() });
 const MAX_BODY = 32 * 1024;
 const keyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 type App = Parameters<typeof contactConfig>[0];
@@ -56,7 +56,7 @@ export async function receiveContact(request: Request, app: App, env: NodeJS.Pro
     const normalized = JSON.parse(JSON.stringify(raw), (_, value) => typeof value === "string" ? value.normalize("NFC").replace(/\r\n?/g, "\n") : value);
     const parsed = bodySchema.safeParse(normalized);
     if (!parsed.success) throw new ContactFailure(422, "invalid_fields");
-    const result = await persistContact(db, parsed.data.values, parsed.data.source, key, origin, config.hmacKey);
+    const result = await persistContact(db, parsed.data.values, parsed.data.source, parsed.data.privacyVersion, key, origin, config.hmacKey);
     return response({ reference: result.reference, notification: "held", mode: "test" }, result.duplicate ? 200 : 201);
   } catch (error) {
     if (error instanceof ContactFailure) return response({ error: error.code }, error.status, error.retryAfter);

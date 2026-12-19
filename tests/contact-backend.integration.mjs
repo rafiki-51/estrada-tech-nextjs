@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import ts from "typescript";
 import React from "react";
@@ -37,6 +37,7 @@ const handler = load("src/lib/contact/server/handler.ts");
 const app = { appEnv: "local", profile: "review", origin: "http://127.0.0.1:3184", vercel: false };
 const env = { CONTACT_BACKEND: "emulator", CONTACT_FIRESTORE_PROJECT: "demo-estrada-contact", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8280", CONTACT_HMAC_KEY: Buffer.alloc(32, 7).toString("base64") };
 const valid = { name: "Persona ficticia", email: "persona@example.com", company: "Ejemplo", service: "software-engineering", description: "Necesitamos una prueba ficticia del formulario corporativo.", consent: true };
+const privacyVersion = load("src/lib/contact/schema.ts").PRIVACY_NOTICE.version;
 const cfg = policy.contactConfig(app, env);
 const db = store.contactFirestore(cfg);
 after(async () => { await db.terminate(); });
@@ -67,7 +68,7 @@ test("independent admission persists 30 rolling attempts, blocks 31st and recove
 
 test("concurrent idempotency stores one contact/outbox and one new quota; conflict/expiry never overwrite", async () => {
   const origin = randomUUID(), key = randomUUID(), now = Date.now();
-  const results = await Promise.all([1, 2].map(() => store.persistContact(db, valid, "home", key, origin, cfg.hmacKey, now)));
+  const results = await Promise.all([1, 2].map(() => store.persistContact(db, valid, "home", privacyVersion, key, origin, cfg.hmacKey, now)));
   assert.equal(results.filter(r => !r.duplicate).length, 1);
   const reference = results[0].reference;
   const data = (await db.doc(`contactRequests/${reference}`).get()).data();
@@ -75,8 +76,8 @@ test("concurrent idempotency stores one contact/outbox and one new quota; confli
   assert.equal(data.privacy.mode, "test"); assert.equal(data.idempotency.validUntil, now + 7 * 86400000);
   assert.equal(data.ip, undefined); assert.equal(data.idempotency.key, undefined);
   assert.equal((await db.doc(`contactLimits/new-day-v1-${origin}`).get()).data().count, 1);
-  await assert.rejects(store.persistContact(db, { ...valid, company: "Otra" }, "home", key, origin, cfg.hmacKey, now), e => e.status === 409);
-  await assert.rejects(store.persistContact(db, valid, "home", key, origin, cfg.hmacKey, now + 7 * 86400000), e => e.code === "idempotency_expired");
+  await assert.rejects(store.persistContact(db, { ...valid, company: "Otra" }, "home", privacyVersion, key, origin, cfg.hmacKey, now), e => e.status === 409);
+  await assert.rejects(store.persistContact(db, valid, "home", privacyVersion, key, origin, cfg.hmacKey, now + 7 * 86400000), e => e.code === "idempotency_expired");
   assert.equal((await db.doc(`contactRequests/${reference}`).get()).data().company, "Ejemplo");
 });
 
@@ -84,19 +85,19 @@ test("5 rolling new/15m and 20/day UTC are atomic; rejected creations leave no p
   const origin = randomUUID(); const now = Math.floor(Date.now() / 86400000) * 86400000 + 1000;
   for (let group = 0; group < 4; group++) {
     const time = now + group * 900001;
-    for (let i = 0; i < 5; i++) await store.persistContact(db, valid, undefined, randomUUID(), origin, cfg.hmacKey, time);
-    await assert.rejects(store.persistContact(db, valid, undefined, randomUUID(), origin, cfg.hmacKey, time), e => e.status === 429);
+    for (let i = 0; i < 5; i++) await store.persistContact(db, valid, undefined, privacyVersion, randomUUID(), origin, cfg.hmacKey, time);
+    await assert.rejects(store.persistContact(db, valid, undefined, privacyVersion, randomUUID(), origin, cfg.hmacKey, time), e => e.status === 429);
   }
-  await assert.rejects(store.persistContact(db, valid, undefined, randomUUID(), origin, cfg.hmacKey, now + 4 * 900001), e => e.status === 429);
+  await assert.rejects(store.persistContact(db, valid, undefined, privacyVersion, randomUUID(), origin, cfg.hmacKey, now + 4 * 900001), e => e.status === 429);
   assert.equal((await db.doc(`contactLimits/new-day-v1-${origin}`).get()).data().count, 20);
-  await store.persistContact(db, valid, undefined, randomUUID(), origin, cfg.hmacKey, now + 86400000);
+  await store.persistContact(db, valid, undefined, privacyVersion, randomUUID(), origin, cfg.hmacKey, now + 86400000);
   assert.equal((await db.doc(`contactLimits/new-day-v1-${origin}`).get()).data().count, 1);
 });
 
 test("concurrent new quota never exceeds five and rejection leaves no request", async () => {
   const origin = randomUUID(), now = Date.now();
   const keys = Array.from({ length: 6 }, () => randomUUID());
-  const results = await Promise.allSettled(keys.map(key => store.persistContact(db, valid, undefined, key, origin, cfg.hmacKey, now)));
+  const results = await Promise.allSettled(keys.map(key => store.persistContact(db, valid, undefined, privacyVersion, key, origin, cfg.hmacKey, now)));
   assert.equal(results.filter(r => r.status === "fulfilled").length, 5);
   for (let i = 0; i < results.length; i++) if (results[i].status === "rejected") {
     assert.equal(results[i].reason.status, 429);
@@ -108,20 +109,69 @@ test("concurrent new quota never exceeds five and rejection leaves no request", 
 
 test("real handler validates server-side, bounds body, charges invalid attempts and sanitizes responses", async () => {
   assert.equal((await handler.contactStatus(app, env)).status, 200);
-  assert.equal((await handler.receiveContact(req({ values: valid }, undefined, { origin: "https://evil.example" }), app, env)).status, 403);
-  assert.equal((await handler.receiveContact(req({ values: valid }, undefined, { "content-type": "text/plain" }), app, env)).status, 415);
+  assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }, undefined, { origin: "https://evil.example" }), app, env)).status, 403);
+  assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }, undefined, { "content-type": "text/plain" }), app, env)).status, 415);
   assert.equal((await handler.receiveContact(req("{"), app, env)).status, 400);
-  assert.equal((await handler.receiveContact(req({ values: { ...valid, consent: false } }), app, env)).status, 422);
-  assert.equal((await handler.receiveContact(req({ values: valid, injected: true }), app, env)).status, 422);
+  assert.equal((await handler.receiveContact(req({ values: { ...valid, consent: false }, privacyVersion }), app, env)).status, 422);
+  assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion, injected: true }), app, env)).status, 422);
   assert.equal((await handler.receiveContact(req(" ".repeat(32769)), app, env)).status, 413);
   const key = randomUUID();
-  const first = await handler.receiveContact(req({ values: valid }, key), app, env);
+  const first = await handler.receiveContact(req({ values: valid, privacyVersion }, key), app, env);
   assert.equal(first.status, 201); assert.equal(first.headers.get("cache-control"), "no-store");
   const receipt = await first.json(); assert.equal(receipt.notification, "held"); assert.equal(receipt.email, undefined);
-  assert.equal((await handler.receiveContact(req({ values: valid }, key), app, env)).status, 200);
+  assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }, key), app, env)).status, 200);
   const origin = policy.trustedContactOrigin(req({}), cfg);
   // Origin rejection occurs before Firestore admission: only seven are eligible.
   assert.equal((await db.doc(`contactLimits/attempts-v1-${origin}`).get()).data().times.length, 7);
+});
+
+test("outdated versions create nothing and spend no new-request quota; stored ones survive retries", async () => {
+  const origin = randomUUID(), key = randomUUID(), now = Date.now(), next = "review-v3";
+  const save = (version, k, current, time = now) => store.persistContact(db, valid, "home", version, k, origin, cfg.hmacKey, time, current);
+  const first = await save(privacyVersion, key);
+  assert.equal((await save(privacyVersion, key)).duplicate, true);
+  // Lost response, deployment of a new version, then a retry from the open tab.
+  assert.deepEqual(await save(privacyVersion, key, next), { reference: first.reference, duplicate: true });
+  await assert.rejects(save(next, key, next), e => e.status === 409 && e.code === "idempotency_conflict");
+  await assert.rejects(save(privacyVersion, key, next, now + 7 * 86400000), e => e.code === "idempotency_expired");
+  const data = (await db.doc(`contactRequests/${first.reference}`).get()).data();
+  assert.deepEqual(data.privacy, { acceptedAt: now, noticeVersion: privacyVersion, mode: "test" });
+  assert.equal(data.consent, true); assert.equal(data.privacyVersion, undefined); assert.equal(data.schemaVersion, 1);
+
+  const rejected = randomUUID();
+  await assert.rejects(save(privacyVersion, rejected, next), e => e.status === 409 && e.code === "privacy_version_outdated");
+  const id = createHash("sha256").update(`contact-idempotency-v1:${rejected}`).digest("hex");
+  assert.equal((await db.doc(`contactRequests/${id}`).get()).exists, false);
+  assert.equal((await db.doc(`contactLimits/new-day-v1-${origin}`).get()).data().count, 1);
+  assert.equal((await db.doc(`contactLimits/new-15m-v1-${origin}`).get()).data().times.length, 1);
+});
+
+test("a historical review-v1 record is recognized through its original hash and never rewritten", async () => {
+  const origin = randomUUID(), key = randomUUID(), now = Date.now();
+  const id = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
+  // Formula used before versions were submitted by the form; do not derive it from the store.
+  const payloadHash = createHmac("sha256", cfg.hmacKey).update(JSON.stringify({ version: 1, ...valid, source: "home", privacy: "review-v1" })).digest("hex");
+  const historical = { schemaVersion: 1, reference: id, ...valid, source: "home", createdAt: now, updatedAt: now, privacy: { acceptedAt: now, noticeVersion: "review-v1", mode: "test" }, idempotency: { version: 1, payloadHash, validUntil: now + 7 * 86400000 } };
+  await db.doc(`contactRequests/${id}`).set(historical);
+  assert.equal((await store.persistContact(db, valid, "home", "review-v1", key, origin, cfg.hmacKey, now)).duplicate, true);
+  await assert.rejects(store.persistContact(db, valid, "home", privacyVersion, key, origin, cfg.hmacKey, now), e => e.code === "idempotency_conflict");
+  assert.deepEqual((await db.doc(`contactRequests/${id}`).get()).data(), historical);
+});
+
+test("handler rejects missing, malformed or outdated versions and client-controlled evidence, still counting attempts", async () => {
+  const attempts = db.doc(`contactLimits/attempts-v1-${policy.trustedContactOrigin(req({}), cfg)}`);
+  const before = (await attempts.get()).data().times.length;
+  const bodies = [
+    { values: valid }, { values: valid, privacyVersion: "v2" }, { values: valid, privacyVersion: 2 },
+    { values: { ...valid, privacyVersion } }, { values: valid, privacyVersion, mode: "commercial" },
+    { values: valid, privacyVersion, acceptedAt: 1 }, { values: valid, privacyVersion, privacy: { mode: "commercial", acceptedAt: 1 } },
+    { values: { ...valid, mode: "commercial" }, privacyVersion },
+  ];
+  for (const body of bodies) assert.equal((await handler.receiveContact(req(body), app, env)).status, 422, JSON.stringify(Object.keys(body)));
+  const outdated = await handler.receiveContact(req({ values: valid, privacyVersion: "review-v1" }), app, env);
+  assert.equal(outdated.status, 409);
+  assert.deepEqual(await outdated.json(), { error: "privacy_version_outdated" });
+  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 1);
 });
 
 test("hydrated form stores through its real handler, blocks double click and retries with the same key", async () => {
@@ -187,7 +237,7 @@ test("Next HTTP boundary and review page work against emulator without native PI
     const page = await fetch(`${app.origin}/contact`); assert.equal(page.status, 200);
     const html = await page.text(); assert.ok(html.includes("contact-form-title")); assert.ok(!/<form\b/i.test(html));
     const key = randomUUID();
-    const post = () => fetch(`${app.origin}/api/contact`, { method: "POST", headers: { origin: app.origin, "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify({ values: { ...valid, description: "Prueba HTTP ficticia para la nueva ruta del formulario." } }) });
+    const post = () => fetch(`${app.origin}/api/contact`, { method: "POST", headers: { origin: app.origin, "content-type": "application/json", "idempotency-key": key }, body: JSON.stringify({ values: { ...valid, description: "Prueba HTTP ficticia para la nueva ruta del formulario." }, privacyVersion }) });
     const created = await post(); assert.equal(created.status, 201);
     const repeated = await post(); assert.equal(repeated.status, 200);
     assert.equal((await repeated.json()).reference, (await created.json()).reference);

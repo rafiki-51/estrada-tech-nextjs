@@ -12,7 +12,7 @@ import { localReview, localPublic, production } from "./config-fixtures.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
 
-function sourceLoader({ env = localReview, react = React, query = "" } = {}) {
+function sourceLoader({ env = localReview, react = React, query = "", browser = {} } = {}) {
   const cache = new Map();
   function load(filename) {
     if (cache.has(filename)) return cache.get(filename).exports;
@@ -40,6 +40,7 @@ function sourceLoader({ env = localReview, react = React, query = "" } = {}) {
       fetch: forbidden, XMLHttpRequest: forbidden, WebSocket: forbidden,
       localStorage: { setItem: forbidden }, sessionStorage: { setItem: forbidden },
       console: { log: forbidden, info: forbidden, warn: forbidden, error: forbidden },
+      ...browser,
     });
     return record.exports;
   }
@@ -51,7 +52,7 @@ const valid = {
   service: "software-engineering", description: "Necesitamos organizar las solicitudes de nuestro equipo.", consent: true,
 };
 const load = sourceLoader();
-const { contactSchema } = load("src/lib/contact/schema.ts");
+const { contactSchema, PRIVACY_NOTICE, privacyVersionSchema } = load("src/lib/contact/schema.ts");
 const { parseContactContext, contactHref, contactServiceOptions } = load("src/lib/contact/navigation.ts");
 
 test("contact schema accepts Unicode and every authorized service, including orientation", () => {
@@ -131,10 +132,31 @@ test("SSR review has no native submission mechanism, even before hydration or wi
   assert.ok(html.includes('<option value="" selected="">'));
   assert.ok(html.includes("datos ficticios"));
   assert.ok(html.includes("no envían datos"));
+  assert.ok(!/revisión local|emulador/i.test(html));
+});
+
+test("consent notice shows its version and a safe policy link outside the checkbox label", () => {
+  const { ContactForm } = load("src/components/contact/ContactForm.tsx");
+  const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} }));
+  assert.equal(PRIVACY_NOTICE.version, "review-v2");
+  for (const text of Object.values(PRIVACY_NOTICE)) assert.ok(html.includes(text), text);
+  const link = /<a\b[^>]*href="\/privacy"[^>]*>([^<]*)<\/a>/.exec(html.replaceAll("<!-- -->", ""));
+  assert.ok(link[0].includes('target="_blank"') && link[0].includes('rel="noopener noreferrer"'));
+  assert.ok(link[1].includes("se abre en otra pestaña"));
+  for (const [label] of html.matchAll(/<label\b.*?<\/label>/gs)) assert.ok(!label.includes("<a"));
+  const checkbox = /<input\b[^>]*type="checkbox"[^>]*>/.exec(html)[0];
+  assert.ok(checkbox.includes("required") && !/\schecked/.test(checkbox));
+});
+
+test("privacy version format is bounded but recognizes earlier review versions", () => {
+  for (const version of ["review-v1", "review-v2"]) assert.ok(privacyVersionSchema.safeParse(version).success);
+  for (const version of [undefined, null, 2, "", "review-v0", "review-v2\n", " review-v2", "review-v99999", "commercial-v1", "REVIEW-V2", ["review-v2"]]) {
+    assert.equal(privacyVersionSchema.safeParse(version).success, false, String(version));
+  }
 });
 
 // Unit-level hook harness: exercises the real handlers without browser automation.
-function formHarness(context = {}) {
+function formHarness(context = {}, browser = {}) {
   const slots = [], effects = [];
   let cursor = 0;
   const hooks = {
@@ -146,7 +168,7 @@ function formHarness(context = {}) {
     useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial ?? { focus() {} } }; },
     useEffect(effect) { effects.push(effect); },
   };
-  const { ContactForm } = sourceLoader({ react: hooks })("src/components/contact/ContactForm.tsx");
+  const { ContactForm } = sourceLoader({ react: hooks, browser })("src/components/contact/ContactForm.tsx");
   function render(nextContext = context) {
     cursor = 0;
     const tree = ContactForm({ context: nextContext });
@@ -185,4 +207,51 @@ test("manual edits survive context changes and validation only reports local res
   assert.equal(byId(tree, "contact-email").props["aria-invalid"], true);
   assert.equal(byId(tree, "contact-name").props.value, valid.name);
   assert.equal(byId(tree, "contact-description").props.value, valid.description);
+});
+
+async function submitWith(status, body) {
+  const requests = [];
+  const harness = formHarness({}, {
+    window: {}, AbortController, AbortSignal, crypto: { randomUUID: () => `key-${requests.length}` },
+    async fetch(url, options) {
+      if (!options.method) return { ok: true, json: async () => ({ enabled: true, privacyVersion: "review-v999" }) };
+      requests.push(options);
+      return { status, json: async () => body };
+    },
+  });
+  harness.render();
+  await new Promise(resolve => setImmediate(resolve));
+  let tree = harness.render();
+  for (const field of ["name", "email", "company", "service", "description"]) byId(tree, `contact-${field}`).props.onChange({ target: { value: valid[field] } });
+  byId(tree, "contact-consent").props.onChange({ target: { checked: true } });
+  tree = harness.render();
+  await elements(tree, element => element.type === "button")[0].props.onClick();
+  tree = harness.render();
+  return { harness, requests, tree, message: elements(tree, element => element.props?.role === "status")[0].props.children };
+}
+
+test("the form submits the version it displayed, never a server-provided one, mode or date", async () => {
+  const { requests } = await submitWith(409, { error: "idempotency_conflict" });
+  const body = JSON.parse(requests[0].body);
+  assert.equal(body.privacyVersion, "review-v2");
+  assert.deepEqual(Object.keys(body).sort(), ["privacyVersion", "values"]);
+});
+
+test("an outdated version clears consent, keeps the text and never resends", async () => {
+  const { harness, requests, tree, message } = await submitWith(409, { error: "privacy_version_outdated" });
+  assert.equal(requests.length, 1);
+  assert.equal(byId(tree, "contact-consent").props.checked, false);
+  assert.equal(byId(tree, "contact-description").props.value, valid.description);
+  for (const text of ["no se almacenó", "conservá el texto", "política actualizada", "recargá la página"]) assert.ok(message.includes(text), text);
+  // Without a new acceptance, another click stops at local validation.
+  await elements(tree, element => element.type === "button")[0].props.onClick();
+  assert.equal(requests.length, 1);
+  assert.ok(byId(harness.render(), "contact-consent-error"));
+});
+
+test("other conflicts keep the acceptance and their own message", async () => {
+  const { tree, message } = await submitWith(409, { error: "idempotency_conflict" });
+  assert.equal(byId(tree, "contact-consent").props.checked, true);
+  assert.ok(message.includes("La clave de esta prueba"));
+  assert.ok(!message.includes("aviso de privacidad"));
 });

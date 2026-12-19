@@ -1,4 +1,5 @@
 import "server-only";
+import { PRIVACY_NOTICE } from "@/lib/contact/schema";
 
 export type PrivacyBlock =
   | { kind: "text" | "current" | "planned"; text: string }
@@ -53,7 +54,7 @@ const sections: readonly PrivacySection[] = [
       { kind: "text", text: "El envío del formulario requiere tu aceptación expresa. Con la solicitud se registran la fecha de aceptación y la versión del aviso o de la política correspondiente." },
       { kind: "text", text: "Podés revocar tu consentimiento por medio del correo de privacidad. La revocación no tiene efectos retroactivos y puede impedir que continuemos atendiendo una consulta o negociación." },
       { kind: "text", text: "La empresa es un dato opcional. Si no proporcionás los datos obligatorios o no aceptás su tratamiento, no podremos recibir la solicitud mediante el formulario." },
-      { kind: "current", text: "La casilla del formulario de revisión contiene un texto de prueba y registra una versión de prueba del aviso. No constituye la aceptación de esta política." },
+      { kind: "current", text: "La casilla del formulario de revisión registra el identificador que vincula su aviso con este borrador. Esa aceptación es únicamente de prueba y no constituye un consentimiento comercial definitivo." },
     ],
   },
   {
@@ -130,6 +131,7 @@ const sections: readonly PrivacySection[] = [
 
 export const privacyPolicy = {
   version: "Versión 1.0 — Borrador",
+  noticeVersion: PRIVACY_NOTICE.version,
   email: "privacy@estradatechsolutions.com",
   intro: "Cómo prevé Estrada Engineering recopilar, utilizar y proteger la información personal de quienes se comunican con nosotros.",
   draftNotice: "Este documento está pendiente de aprobación legal. No está vigente, no produce efectos como política definitiva y puede cambiar antes de su publicación.",

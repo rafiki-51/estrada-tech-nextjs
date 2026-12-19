@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { contact } from "@/content/contact";
 import { contactServiceOptions } from "@/lib/contact/navigation";
-import { contactFieldErrors, contactSchema } from "@/lib/contact/schema";
+import { contactFieldErrors, contactSchema, PRIVACY_NOTICE } from "@/lib/contact/schema";
 import type { ContactContext, ContactErrors, ContactField, ContactReviewState, ContactValues } from "@/types/contact";
 import styles from "./contact.module.css";
 
 const fieldLabels: Record<ContactField, string> = {
   name: "Nombre", email: "Correo electrónico", company: "Empresa u organización",
-  service: "Servicio de interés", description: "Descripción de la necesidad", consent: "Autorización propuesta",
+  service: "Servicio de interés", description: "Descripción de la necesidad", consent: "Autorización de prueba",
 };
 const sourceLabels = { home: "Página de inicio", service: "Página de servicio", portfolio: "Portafolio" };
 
@@ -64,7 +64,7 @@ export function ContactForm({ context }: { context: ContactContext }) {
         const response = await fetch("/api/contact", {
           method: "POST", credentials: "same-origin", cache: "no-store",
           headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey.current },
-          body: JSON.stringify({ values: result.data, ...(context.source ? { source: context.source } : {}) }),
+          body: JSON.stringify({ values: result.data, privacyVersion: PRIVACY_NOTICE.version, ...(context.source ? { source: context.source } : {}) }),
           signal: AbortSignal.timeout(15_000),
         });
         if (response.status === 200 || response.status === 201) {
@@ -72,6 +72,12 @@ export function ContactForm({ context }: { context: ContactContext }) {
           if (!/^[a-f0-9]{64}$/.test(receipt.reference) || receipt.notification !== "held") throw new Error("Invalid receipt");
           setDelivery(`Prueba almacenada. Referencia: ${receipt.reference}. No se enviaron correos.`);
           setState("stored");
+        } else if (response.status === 409 && (await response.json()).error === "privacy_version_outdated") {
+          // Never resend or adopt the new version here: it was not shown to this person.
+          idempotencyKey.current = null;
+          setValues(previous => ({ ...previous, consent: false }));
+          setDelivery("El aviso de privacidad cambió y esta consulta no se almacenó. Copiá y conservá el texto de tu consulta: al recargar se borran los campos. Después revisá la política actualizada y recargá la página para volver a aceptar.");
+          setState("failed");
         } else {
           setDelivery(response.status === 429 ? "Límite de pruebas alcanzado. Esperá antes de reintentar; no cambies los datos para reintentar esta consulta." : response.status === 409 ? "La clave de esta prueba está vencida o corresponde a otros datos. Revisá la consulta antes de iniciar otra." : "No se confirmó el almacenamiento. Podés reintentar sin modificar los datos.");
           setState("failed");
@@ -88,8 +94,8 @@ export function ContactForm({ context }: { context: ContactContext }) {
   }
 
   return <section className={styles.formPanel} role="form" aria-labelledby="contact-form-title" aria-describedby="contact-review-notice">
-    <p className="eyebrow">REVISIÓN LOCAL</p><h2 id="contact-form-title">Contanos qué necesitás resolver.</h2>
-    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en el emulador local. Las notificaciones permanecen retenidas y no se envían correos." : "Formulario en revisión local. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
+    <p className="eyebrow">AMBIENTE DE REVISIÓN</p><h2 id="contact-form-title">Contanos qué necesitás resolver.</h2>
+    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en un ambiente de pruebas. Las notificaciones permanecen retenidas y no se envían correos." : "Formulario en revisión. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
     {context.source && <p className={styles.note}>Origen de navegación: {sourceLabels[context.source]}.</p>}
     <p className={styles.note}>Los campos marcados con * son obligatorios para validar esta revisión.</p>
     <div ref={summary} tabIndex={-1} className={styles.errorSummary} hidden={state !== "invalid"}>
@@ -120,13 +126,15 @@ export function ContactForm({ context }: { context: ContactContext }) {
         <p id="contact-confidentiality" className={styles.note}>{contact.warning}</p>{errors.description && <p id="contact-description-error" className={styles.error}>{errors.description}</p>}
       </div>
       <div className={`${styles.privacy} ${styles.fullWidth}`}>
-        <h3>Texto propuesto para revisión local</h3><p id="contact-consent-help">El aviso definitivo, la identidad del responsable y la retención están pendientes de aprobación. Esta casilla solo permite revisar la validación; no constituye una autorización legal definitiva.</p>
-        <label htmlFor="contact-consent" className={styles.checkbox}><input id="contact-consent" type="checkbox" required checked={values.consent} onChange={event => update("consent", event.target.checked)} aria-invalid={!!errors.consent} aria-describedby={fieldHelp("consent", "contact-consent-help")} /><span>Autorizo el tratamiento de mis datos para atender esta consulta. * <strong>(Propuesta; revisión con datos ficticios)</strong></span></label>
+        <h3>{PRIVACY_NOTICE.title}</h3><p id="contact-consent-help">{PRIVACY_NOTICE.help}</p>
+        <p id="contact-consent-version">Versión del aviso: {PRIVACY_NOTICE.version}</p>
+        <p><a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-link">{PRIVACY_NOTICE.link} (se abre en otra pestaña)</a></p>
+        <label htmlFor="contact-consent" className={styles.checkbox}><input id="contact-consent" type="checkbox" required checked={values.consent} onChange={event => update("consent", event.target.checked)} aria-invalid={!!errors.consent} aria-describedby={fieldHelp("consent", "contact-consent-help contact-consent-version")} /><span>{PRIVACY_NOTICE.consent} * <strong>{PRIVACY_NOTICE.consentNote}</strong></span></label>
         {errors.consent && <p id="contact-consent-error" className={styles.error}>{errors.consent}</p>}
       </div>
     </fieldset>
     <button type="button" onClick={validate} disabled={state === "sending" || state === "stored"} className="button button-primary">{state === "sending" ? "Guardando prueba…" : receiving ? "Guardar consulta de prueba" : "Validar campos"}</button>
-    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para revisión local. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas en emulador; sin envío de correos." : "Validación local únicamente. No se envían solicitudes.")}</p>
-    <noscript><p>La validación local requiere JavaScript. Los campos no envían datos. Para contactar, utilizá los canales directos.</p></noscript>
+    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para esta revisión. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas habilitada; sin envío de correos." : "Validación en el navegador únicamente. No se envían solicitudes.")}</p>
+    <noscript><p>La validación requiere JavaScript. Los campos no envían datos. Para contactar, utilizá los canales directos.</p></noscript>
   </section>;
 }
