@@ -9,10 +9,10 @@
 
 ## 2. Responsabilidades
 
-- Codex se encarga del analisis, desarrollo, refactorizacion y correccion de codigo.
+- El agente de desarrollo (Codex o Claude Code) se encarga del analisis, desarrollo, refactorizacion y correccion de codigo.
 - El propietario ejecuta Git, Docker, Terraform, gcloud, despliegues y operaciones rutinarias de terminal.
 - Proporcionar los comandos necesarios para que el propietario los ejecute.
-- Codex puede realizar lecturas y comprobaciones locales necesarias para desarrollar codigo. Otras operaciones requieren autorizacion explicita.
+- El agente de desarrollo (Codex o Claude Code) puede realizar lecturas y comprobaciones locales necesarias para desarrollar codigo. Otras operaciones requieren autorizacion explicita.
 - No revertir cambios del propietario ni intervenir en otros proyectos o laboratorios.
 
 ## 3. Seguridad
