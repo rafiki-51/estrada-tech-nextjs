@@ -5,3 +5,4 @@
 !package-lock.json
 !contact-notification-job.mjs
 !contact-notification-email.mjs
+!contact-notification-event.mjs

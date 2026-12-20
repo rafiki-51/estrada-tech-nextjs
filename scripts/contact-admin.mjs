@@ -7,6 +7,8 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import * as notificationEmail from "./contact-notification-email.mjs";
+import * as notificationEvent from "./contact-notification-event.mjs";
 
 // Local administration only: the target is a fixed loopback emulator with fictitious
 // data. Cloud use requires an approved operator identity and a separate review.
@@ -23,7 +25,10 @@ Consultas
   show           --reference <ref>
   list           --status new|active|closed|spam
   pending        --review commercial|legal|notification
-                 notification: vencen en 30 días o menos con su notificación pendiente
+                 notification: en "requests", las que vencen en 30 días o menos con su
+                 notificación pendiente; en "notifications", held (liberables), queued
+                 (más de 30 minutos en cola), retry, manualReview, suppressed y skipped
+                 (las que el Job omite u omitiría, con el motivo)
 
 Operaciones (todas requieren --reference <ref> y --expected-revision <n>)
   interact       --type <tipo> --occurred-at <fecha>
@@ -34,6 +39,13 @@ Operaciones (todas requieren --reference <ref> y --expected-revision <n>)
   hold-apply     --reason <motivo> --case <referencia opaca, sin datos personales>
   hold-review
   hold-lift
+  notification-release   held -> queued
+  notification-requeue   manual_review, failed o suppressed -> queued
+                 [--accept-duplicate-risk]  exigido si un envío anterior quedó sin
+                 confirmar y pasaron 20 horas desde el primer intento. La entrega es
+                 al menos una vez: un reenvío puede duplicar el correo.
+  notification-confirm   manual_review -> accepted   (envío verificado en el proveedor)
+  notification-abandon   manual_review -> failed     (sin envío)
 
 Valores
   <ref>          64 caracteres hexadecimales; se obtiene con list
@@ -73,6 +85,7 @@ function instant(value) {
   return Date.parse(value);
 }
 const interaction = type => options => ({ type, interactionType: options.type, occurredAt: instant(options["occurred-at"]) });
+// Required options, builder and optional flags.
 const operations = {
   interact: [["type", "occurred-at"], interaction("record_interaction")],
   close: [["outcome"], options => ({ type: "close", outcome: options.outcome })],
@@ -82,6 +95,10 @@ const operations = {
   "hold-apply": [["reason", "case"], options => ({ type: "apply_hold", reasonCode: options.reason, holdReference: options.case })],
   "hold-review": [[], () => ({ type: "review_hold" })],
   "hold-lift": [[], () => ({ type: "lift_hold" })],
+  "notification-release": [[], () => ({ type: "notification_release" })],
+  "notification-requeue": [[], options => ({ type: "notification_requeue", acceptDuplicateRisk: options["accept-duplicate-risk"] === true }), ["accept-duplicate-risk"]],
+  "notification-confirm": [[], () => ({ type: "notification_confirm" })],
+  "notification-abandon": [[], () => ({ type: "notification_abandon" })],
 };
 const queries = { show: ["reference"], list: ["status"], pending: ["review"] };
 
@@ -92,9 +109,10 @@ export function parseCommand(argv) {
   const required = operation ? ["reference", "expected-revision", ...operation[0]] : Object.hasOwn(queries, command) ? queries[command] : undefined;
   if (!required) throw new CliFailure("unknown_command");
   const allowed = operation ? [...required, "operation-id"] : required;
+  const flags = operation?.[2] ?? [];
   let parsed;
   try {
-    parsed = parseArgs({ args, strict: true, allowPositionals: false, tokens: true, options: Object.fromEntries(allowed.map(name => [name, { type: "string" }])) });
+    parsed = parseArgs({ args, strict: true, allowPositionals: false, tokens: true, options: Object.fromEntries([...allowed.map(name => [name, { type: "string" }]), ...flags.map(name => [name, { type: "boolean" }])]) });
   } catch { throw new CliFailure("invalid_arguments"); }
   const { values, tokens } = parsed;
   // A repeated option would silently keep only its last value.
@@ -112,6 +130,9 @@ export function parseCommand(argv) {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const nativeRequire = createRequire(import.meta.url);
 const modules = new Map();
+// Shared with the Job as plain modules, which the CommonJS loader below cannot load.
+const shared = new Map([["contact-notification-email.mjs", notificationEmail], ["contact-notification-event.mjs", notificationEvent]]
+  .map(([name, exports]) => [path.resolve(root, "scripts", name), exports]));
 /** Loads server TypeScript without the Next.js bundler, as the test suites do. */
 export function loadServer(file) {
   const filename = path.resolve(root, file);
@@ -123,6 +144,11 @@ export function loadServer(file) {
   const require = name => {
     if (name === "server-only") return {};
     if (name.startsWith("@/")) return loadServer(`src/${name.slice(2)}.ts`);
+    if (name.startsWith(".") && name.endsWith(".mjs")) {
+      const exports = shared.get(path.resolve(path.dirname(filename), name));
+      if (!exports) throw new Error("Unknown shared module");
+      return exports;
+    }
     if (name.startsWith(".")) return loadServer(`${path.resolve(path.dirname(filename), name)}.ts`);
     return nativeRequire(name);
   };
@@ -170,6 +196,7 @@ export async function run(argv, env, { out = console.log, err = console.error, o
       out(format(result));
       if (result.duplicate) err("Aviso: la operación ya estaba aplicada; no se modificó nada.");
       else if (result.graceExtensions > 1 && ["close", "correct-spam", "hold-lift"].includes(command)) err(`Aviso: el margen de retención se ha concedido ${result.graceExtensions} veces. Verifique que esté justificado.`);
+      else if (request.operation.acceptDuplicateRisk) err("Aviso: se aceptó el riesgo de duplicado; el destinatario podría recibir el correo más de una vez.");
     }
     return 0;
   } catch (error) {

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Timestamp } from "@google-cloud/firestore";
+import { conservativeDedupWindowMs } from "../scripts/contact-notification-event.mjs";
 import {
-  conservativeDedupWindowMs,
   jobConfig,
   processContactNotification,
   processContactNotificationBatch,
@@ -424,4 +424,103 @@ test("logs contain only opaque IDs and enumerated values", async () => {
     assert.deepEqual(job.logs, [{ id, kind: "commercial", state, ...(error ? { error } : {}) }]);
     for (const value of [secret, ...Object.values(request)]) assert.ok(!JSON.stringify(job.logs).includes(value));
   }
+});
+
+test("the first attempt anchors the delivery history, which later attempts and cycles keep", async () => {
+  const job = fixture(), id = job.commercial();
+  assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous: false }), true), ["retry"]);
+  assert.equal(job.state(id).dedupAnchorAt, 10 * minute); assert.equal(job.state(id).everAmbiguous, false);
+  job.advance(minute);
+  assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous: true }), true), ["retry"]);
+  assert.equal(job.state(id).dedupAnchorAt, 10 * minute); assert.equal(job.state(id).everAmbiguous, true);
+  // Same map that a requeue writes: a new cycle with the previous history.
+  const { eventId, createdAt, dedupAnchorAt, payloadHash } = job.state(id);
+  job.data(id).notification = { eventId, createdAt, dedupAnchorAt, payloadHash, everAmbiguous: true, requeueCount: 1, state: "queued", attempts: 0 };
+  job.advance(90 * minute);
+  assert.deepEqual(await job.batch(() => {
+    const current = job.state(id);
+    assert.deepEqual([current.attempts, current.firstAttemptAt, current.ambiguous], [1, 101 * minute, false]);
+    return { kind: "failed" };
+  }, true), ["failed"]);
+  const { dedupAnchorAt: anchor, everAmbiguous, requeueCount, payloadHash: hash, createdAt: created } = job.state(id);
+  assert.deepEqual([anchor, everAmbiguous, requeueCount, hash, created], [10 * minute, true, 1, payloadHash, createdAt]);
+});
+
+test("a lost lease and a provider conflict count as unconfirmed; technical events gain no history", async () => {
+  const cycle = { attempts: 1, firstAttemptAt: 9 * minute, payloadHash: "0".repeat(64), ambiguous: false };
+  const lost = fixture(), id = lost.commercial({}, { ...cycle, state: "processing", leaseUntil: 1, token: randomUUID() });
+  assert.deepEqual(await lost.batch(() => assert.fail("altered payload sent"), true), ["manual_review"]);
+  // A document without an anchor falls back to the first attempt of its only cycle.
+  assert.equal(lost.state(id).dedupAnchorAt, 9 * minute); assert.equal(lost.state(id).everAmbiguous, true);
+  const conflict = fixture(), other = conflict.commercial(), technical = conflict.add();
+  assert.deepEqual(await conflict.batch(() => ({ kind: "review" }), true), ["manual_review", "manual_review"]);
+  assert.equal(conflict.state(other).ambiguous, false); assert.equal(conflict.state(other).everAmbiguous, true);
+  for (const field of ["dedupAnchorAt", "everAmbiguous", "requeueCount"]) assert.equal(field in conflict.state(technical), false);
+});
+
+test("spam in a requeued event considers the attempts of every cycle and keeps its history", async () => {
+  for (const [everAmbiguous, state] of [[false, "suppressed"], [true, "manual_review"]]) {
+    const history = { dedupAnchorAt: 1, everAmbiguous, requeueCount: 2, payloadHash: "0".repeat(64) };
+    const job = fixture(), id = job.commercial({ businessStatus: "spam" }, history);
+    assert.deepEqual(await job.batch(() => assert.fail("spam reached provider"), true), [state]);
+    for (const [field, value] of Object.entries(history)) assert.equal(job.state(id)[field], value, field);
+  }
+});
+
+const requeued = { dedupAnchorAt: 10 * minute, everAmbiguous: true, requeueCount: 1, duplicateRiskAccepted: false };
+const expired = (job, id) => {
+  assert.equal(job.state(id).reason, "dedup_window_expired"); assert.equal(job.state(id).everAmbiguous, true);
+  assert.deepEqual(job.logs.at(-1), { id, kind: "commercial", state: "manual_review", error: "dedup_window_expired" });
+};
+
+test("a queued cycle is not sent from the exact limit of the window unless the risk was accepted", async () => {
+  const none = () => assert.fail("expired event reached provider");
+  const before = fixture(); before.advance(conservativeDedupWindowMs - 1); before.commercial({}, requeued);
+  assert.deepEqual(await before.batch(() => accepted, true), ["accepted"]);
+  for (const changes of [{}, { dedupAnchorAt: undefined }, { duplicateRiskAccepted: undefined }]) {
+    const job = fixture(); job.advance(conservativeDedupWindowMs);
+    const notification = Object.fromEntries(Object.entries({ ...requeued, ...changes }).filter(([, value]) => value !== undefined));
+    const id = job.commercial({}, notification);
+    assert.deepEqual(await job.batch(none, true), ["manual_review"]);
+    expired(job, id); assert.equal(job.state(id).attempts, 0);
+    for (const [field, value] of Object.entries(notification)) assert.equal(job.state(id)[field], value, field);
+  }
+  const job = fixture(); job.advance(conservativeDedupWindowMs);
+  const id = job.commercial({}, { ...requeued, duplicateRiskAccepted: true });
+  assert.deepEqual(await job.batch(() => { assert.equal(job.state(id).duplicateRiskAccepted, true); return accepted; }, true), ["accepted"]);
+  assert.equal(job.state(id).duplicateRiskAccepted, true);
+});
+
+test("a retry that crosses the window is stopped, or sent with an accepted risk", async () => {
+  for (const [duplicateRiskAccepted, state] of [[false, "manual_review"], [true, "accepted"]]) {
+    const job = fixture(); job.advance(conservativeDedupWindowMs - minute);
+    const id = job.commercial({}, { ...requeued, duplicateRiskAccepted });
+    assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous: false }), true), ["retry"]);
+    job.advance(minute);
+    let sent = 0;
+    assert.deepEqual(await job.batch(() => { sent++; return accepted; }, true), [state]);
+    assert.equal(sent, duplicateRiskAccepted ? 1 : 0);
+    assert.equal(job.state(id).duplicateRiskAccepted, duplicateRiskAccepted);
+    if (!duplicateRiskAccepted) expired(job, id);
+  }
+});
+
+test("an expired lease found after the window requires review, even in the first cycle", async () => {
+  const job = fixture();
+  const id = job.commercial({}, { state: "processing", attempts: 1, firstAttemptAt: 10 * minute, dedupAnchorAt: 10 * minute, everAmbiguous: false, payloadHash: "0".repeat(64), ambiguous: false, leaseUntil: 11 * minute, token: randomUUID() });
+  job.advance(conservativeDedupWindowMs);
+  assert.deepEqual(await job.batch(() => assert.fail("expired event reached provider"), true), ["manual_review"]);
+  expired(job, id); assert.equal(job.state(id).attempts, 1);
+});
+
+test("without an ambiguous attempt the window never prevents a send", async () => {
+  const job = fixture(); job.advance(400 * conservativeDedupWindowMs);
+  const id = job.commercial({}, { ...requeued, everAmbiguous: false });
+  assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous: false }), true), ["retry"]);
+  job.advance(minute);
+  assert.deepEqual(await job.batch(() => accepted, true), ["accepted"]);
+  assert.equal(job.state(id).everAmbiguous, false);
+  // An event that waited in the queue before its first attempt has no history.
+  const late = fixture(); late.commercial(); late.advance(2 * conservativeDedupWindowMs);
+  assert.deepEqual(await late.batch(() => accepted, true), ["accepted"]);
 });

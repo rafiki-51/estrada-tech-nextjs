@@ -84,8 +84,9 @@ test("labels and field rules stay aligned with the contact form", () => {
   }
 });
 
-test("the Job image and its build context include the email module", () => {
+test("the Job image and its build context include the shared modules and no administration", () => {
   for (const file of ["containers/contact-notification/Dockerfile", "containers/contact-notification/.dockerignore", "scripts/prepare-contact-notification-context.mjs"]) {
-    assert.ok(fs.readFileSync(file, "utf8").includes("contact-notification-email.mjs"), file);
+    for (const emailModule of ["contact-notification-email.mjs", "contact-notification-event.mjs"]) assert.ok(fs.readFileSync(file, "utf8").includes(emailModule), file);
+    assert.ok(!fs.readFileSync(file, "utf8").includes("admin"), file);
   }
 });

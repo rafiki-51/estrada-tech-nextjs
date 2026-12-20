@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, beforeEach, test } from "node:test";
 import { Firestore } from "@google-cloud/firestore";
-import { loadServer } from "../scripts/contact-admin.mjs";
+import { loadServer, run } from "../scripts/contact-admin.mjs";
 import { processContactNotificationBatch } from "../scripts/contact-notification-job.mjs";
 
 // Explicit integration suite: run via npm run test:contact. The batch is called
@@ -108,4 +108,162 @@ test("concurrent batches send each request once", async () => {
   await Promise.all([batch(send), batch(send), batch(send)]);
   assert.deepEqual(sent, [`${id}:contact.v1`]);
   assert.equal((await data(id)).notification.state, "accepted");
+});
+
+// --- Local operation, end to end ---------------------------------------------
+
+const hour = 60 * minute;
+const operate = (reference, operation, expectedRevision = 0) => admin.performOperation(db, { reference, operationId: randomUUID(), expectedRevision, performedBy: "test-operator", operation });
+const requeue = (acceptDuplicateRisk = false) => ({ type: "notification_requeue", acceptDuplicateRisk });
+const rejectedWith = code => error => error.code === code;
+/** Spends a whole cycle on unconfirmed attempts; `start` places the first one in the past. */
+async function exhaust(id, start, sent = []) {
+  const states = [];
+  for (const delay of [0, 1.5, 4, 8.5]) {
+    const logs = await batch(args => { sent.push([args.eventId, args.body]); throw new Error("simulated timeout"); }, { offset: start + delay * minute });
+    states.push(of(logs, id).state);
+  }
+  assert.deepEqual(states, ["retry", "retry", "retry", "manual_review"]);
+  return sent;
+}
+
+test("unconfirmed attempts end in review and a requeue within the window repeats key and payload", async () => {
+  const id = await request(), sent = await exhaust(id, -hour), before = await data(id);
+  await operate(id, requeue());
+  assert.equal((await data(id)).notification.requeueCount, 1);
+  assert.deepEqual(of(await batch(args => { sent.push([args.eventId, args.body]); return accepted; }), id), { id, kind: "commercial", state: "accepted" });
+  assert.equal(sent.length, 5); assert.equal(new Set(sent.map(item => JSON.stringify(item))).size, 1);
+  const { notification, adminOperations, ...root } = await data(id), { notification: reviewed, ...original } = before;
+  assert.deepEqual(root, original); assert.equal(adminOperations.length, 1);
+  for (const field of ["eventId", "createdAt", "payloadHash", "dedupAnchorAt", "everAmbiguous"]) assert.equal(notification[field], reviewed[field], field);
+  assert.equal(notification.attempts, 1); assert.ok(notification.firstAttemptAt > reviewed.firstAttemptAt);
+});
+
+test("after 20 hours a requeue needs an explicit and audited acceptance", async () => {
+  const id = await request();
+  await exhaust(id, -21 * hour);
+  const before = await data(id);
+  await assert.rejects(operate(id, requeue()), rejectedWith("duplicate_risk_not_accepted"));
+  assert.deepEqual(await data(id), before);
+  await operate(id, requeue(true));
+  const { adminOperations, notification } = await data(id);
+  assert.deepEqual(adminOperations[0].notification, { previousState: "manual_review", newState: "queued", acceptDuplicateRisk: true });
+  assert.equal(notification.dedupAnchorAt, before.notification.dedupAnchorAt);
+  assert.equal(of(await batch(() => accepted), id).state, "accepted");
+});
+
+test("confirm and abandon resolve a review without sending anything", async () => {
+  for (const [type, state, resolution] of [["notification_confirm", "accepted", "manual_confirm"], ["notification_abandon", "failed", "manual_abandon"]]) {
+    const id = await request();
+    await exhaust(id, -hour);
+    const { expiresAt } = await data(id);
+    await operate(id, { type });
+    const stored = await data(id);
+    assert.equal(stored.notification.state, state); assert.equal(stored.notification.resolution, resolution); assert.equal(stored.notification.providerId, undefined);
+    assert.deepEqual(stored.expiresAt, expiresAt);
+    assert.equal(of(await batch(() => assert.fail("resolved event sent")), id), undefined);
+  }
+});
+
+test("an old held request is sent only after its release", async () => {
+  const id = await request({ queued: false, age: 10 * 24 * hour });
+  assert.equal(of(await batch(() => assert.fail("held request sent")), id), undefined);
+  await operate(id, { type: "notification_release" });
+  assert.equal(of(await batch(() => accepted), id).state, "accepted");
+  await assert.rejects(operate(id, { type: "notification_release" }, 1), rejectedWith("invalid_notification_state"));
+});
+
+test("a corrected spam is requeued without a flag and sent", async () => {
+  const id = await request();
+  await classify(id);
+  assert.equal(of(await batch(() => assert.fail("spam reached provider")), id).state, "suppressed");
+  await assert.rejects(operate(id, requeue(), 1), rejectedWith("request_still_spam"));
+  await operate(id, { type: "correct_spam", reasonCode: "classification_error" }, 1);
+  await operate(id, requeue(), 2);
+  assert.equal(of(await batch(() => accepted), id).state, "accepted");
+});
+
+test("the command line lists an invalid request with its reason and never modifies it", async () => {
+  const id = await request({ age: hour, fields: { service: "retired" } }), before = await data(id), out = [], errors = [];
+  await batch(() => assert.fail("invalid request sent"));
+  const cli = (...argv) => run(argv, {}, { out: text => out.push(text), err: text => errors.push(text), open: async () => ({ ...db, terminate: async () => {} }) });
+  assert.equal(await cli("pending", "--review", "notification"), 0, errors.join());
+  assert.deepEqual(JSON.parse(out[0]).notifications.skipped, [{ reference: id, state: "queued", reason: "invalid_request" }]);
+  for (const value of [valid.name, valid.email, valid.description]) assert.ok(!out[0].includes(value));
+  assert.deepEqual(await data(id), before);
+});
+
+test("requeues never overlap a send in progress and concurrent ones apply once", async () => {
+  const sending = await request();
+  const logs = await batch(async () => {
+    await assert.rejects(operate(sending, requeue(true)), rejectedWith("invalid_notification_state"));
+    return accepted;
+  });
+  assert.equal(of(logs, sending).state, "accepted");
+  assert.equal((await data(sending)).adminOperations, undefined);
+
+  const id = await request(), sent = [];
+  await exhaust(id, -hour);
+  const send = ({ eventId }) => { sent.push(eventId); return accepted; };
+  const [first, second] = await Promise.allSettled([operate(id, requeue()), operate(id, requeue()), batch(send)]);
+  assert.deepEqual([first.status, second.status].sort(), ["fulfilled", "rejected"]);
+  assert.equal((first.reason ?? second.reason).code, "revision_conflict");
+  await batch(send);
+  assert.deepEqual(sent, [`${id}:contact.v1`]);
+  const stored = await data(id);
+  assert.equal(stored.notification.state, "accepted"); assert.equal(stored.notification.requeueCount, 1); assert.equal(stored.adminOperations.length, 1);
+});
+
+// exhaust() places the first attempt one hour ago, so the window ends in 19 hours.
+const none = () => assert.fail("expired event reached provider");
+async function stopped(id) {
+  const { notification } = await data(id);
+  assert.equal(notification.state, "manual_review"); assert.equal(notification.reason, "dedup_window_expired");
+  const { manualReview } = (await admin.listRequests(db, { review: "notification" })).notifications;
+  assert.deepEqual(manualReview.map(item => [item.reference, item.dedupWindowExpired]), [[id, true]]);
+}
+
+test("a requeue within the window is stopped if its send falls outside; an acceptance lasts one cycle", async () => {
+  const id = await request();
+  await exhaust(id, -hour);
+  await operate(id, requeue());
+  assert.deepEqual(of(await batch(none, { offset: 20 * hour }), id), { id, kind: "commercial", state: "manual_review", error: "dedup_window_expired" });
+  await stopped(id);
+  await operate(id, requeue(true), 1);
+  assert.equal((await data(id)).notification.duplicateRiskAccepted, true);
+  assert.equal(of(await batch(() => ({ kind: "review" }), { offset: 20 * hour }), id).state, "manual_review");
+  assert.equal((await data(id)).notification.duplicateRiskAccepted, true);
+  await operate(id, requeue(), 2);
+  assert.equal((await data(id)).notification.duplicateRiskAccepted, false);
+  assert.equal(of(await batch(none, { offset: 20 * hour }), id).state, "manual_review");
+  await operate(id, requeue(true), 3);
+  assert.equal(of(await batch(() => accepted, { offset: 20 * hour }), id).state, "accepted");
+});
+
+test("a retry that crosses the window is not sent", async () => {
+  const id = await request();
+  await exhaust(id, -hour);
+  await operate(id, requeue());
+  assert.equal(of(await batch(() => ({ kind: "retry", ambiguous: false }), { offset: 19 * hour - 2 * minute }), id).state, "retry");
+  assert.equal(of(await batch(none, { offset: 19 * hour + minute }), id).state, "manual_review");
+  await stopped(id);
+});
+
+test("a lease lost before the window ends is not sent again after it", async () => {
+  const id = await request();
+  await exhaust(id, -hour);
+  await operate(id, requeue());
+  let offset = 19 * hour - 2 * minute;
+  // The result arrives after the lease, so the event stays in processing.
+  await processContactNotificationBatch({ db, commercial: true, clock: () => Date.now() + offset, send: () => { offset += 3 * minute; return accepted; } });
+  assert.equal((await data(id)).notification.state, "processing");
+  assert.equal(of(await batch(none, { offset }), id).state, "manual_review");
+  await stopped(id);
+});
+
+test("without ambiguity a late send is always allowed", async () => {
+  const id = await request();
+  assert.equal(of(await batch(() => ({ kind: "failed" })), id).state, "failed");
+  await operate(id, requeue());
+  assert.equal(of(await batch(() => accepted, { offset: 30 * hour }), id).state, "accepted");
 });

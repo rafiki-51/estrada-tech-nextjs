@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { randomUUID } from "node:crypto";
 import { Timestamp } from "@google-cloud/firestore";
 import { allowedFiles } from "../scripts/container-context.mjs";
+import { conservativeDedupWindowMs } from "../scripts/contact-notification-event.mjs";
 import { assertLocalEnvironment, help, loadServer, parseCommand, run } from "../scripts/contact-admin.mjs";
 
 const store = loadServer("src/lib/contact/server/store.ts");
@@ -303,6 +304,238 @@ test("administration stays outside the public route and the container image", ()
   for (const profile of ["public", "review"]) {
     const files = allowedFiles(profile);
     for (const name of ["lifecycle", "lifecycle-record", "store"]) assert.ok(files.includes(`src/lib/contact/server/${name}.ts`));
-    assert.ok(!files.some(file => /contact\/server\/admin|contact-admin/.test(file)));
+    assert.ok(!files.some(file => /contact\/server\/admin|contact-admin|contact-notification/.test(file)));
   }
+});
+
+// --- Notification operations ---------------------------------------------------
+
+const MINUTE = 60_000;
+const cycle = { attempts: 4, firstAttemptAt: T0 + 5, payloadHash: "a".repeat(64), ambiguous: true };
+const history = { dedupAnchorAt: T0 + 5, everAmbiguous: true };
+const done = { ...cycle, ...history, finishedAt: T0 + 6 };
+const states = {
+  held: { attempts: 0 }, queued: { attempts: 0 }, retry: { ...cycle, ...history, retryAt: T0 + 7 },
+  processing: { ...cycle, ...history, leaseUntil: T0 + 7, token: randomUUID() },
+  accepted: { ...done, providerId: "simulated" }, failed: done, manual_review: done, suppressed: { attempts: 0, finishedAt: T0 + 6, reason: "spam" },
+};
+const requeue = (acceptDuplicateRisk = false) => ({ type: "notification_requeue", acceptDuplicateRisk });
+const notificationOperations = [
+  [{ type: "notification_release" }, ["held"], "queued"],
+  [requeue(), ["manual_review", "failed", "suppressed"], "queued"],
+  [{ type: "notification_confirm" }, ["manual_review"], "accepted"],
+  [{ type: "notification_abandon" }, ["manual_review"], "failed"],
+];
+async function notified(state, notification = states[state], fields = {}, db = fakeDb()) {
+  const item = await received(db);
+  item.set = changes => item.db.documents.set(`contactRequests/${item.reference}`, { ...item.data(), ...changes });
+  item.set({ ...fields, notification: { eventId: `${item.reference}:contact.v1`, createdAt: T0, state, ...notification } });
+  item.db.at(T0 + 60 * MINUTE);
+  return item;
+}
+
+test("each notification operation accepts only its source states and never touches processing", async () => {
+  for (const [operation, sources, next] of notificationOperations) for (const state of Object.keys(states)) {
+    const item = await notified(state), before = item.data(), writes = item.db.writes.length;
+    if (sources.includes(state)) {
+      assert.equal((await item.perform(operation, 0)).revision, 1, `${operation.type} ${state}`);
+      assert.equal(item.data().notification.state, next);
+    } else {
+      await assert.rejects(item.perform(operation, 0), failure("invalid_notification_state"), `${operation.type} ${state}`);
+      assert.equal(item.data(), before); assert.equal(item.db.writes.length, writes);
+    }
+  }
+});
+
+test("technical, historical and inconsistent documents are rejected without writing", async () => {
+  const other = { eventId: "other", createdAt: T0, ...done };
+  for (const [operation, [state]] of notificationOperations) for (const [change, code] of [
+    [() => ({ kind: "contact-notification-technical-v1" }), "unsupported_document"],
+    [() => ({ kind: undefined, schemaVersion: 1 }), "unsupported_document"],
+    [() => ({ reference: "0".repeat(64) }), "reference_mismatch"],
+    [() => ({ notification: undefined }), "notification_inconsistent"],
+    [() => ({ notification: { ...other, state } }), "notification_inconsistent"],
+    [data => ({ notification: { ...data.notification, unexpected: true } }), "notification_inconsistent"],
+    [data => ({ notification: { ...data.notification, attempts: 9 } }), "notification_inconsistent"],
+    [data => ({ notification: { ...data.notification, state: "other" } }), "invalid_notification_state"],
+  ]) {
+    const item = await notified(state);
+    item.set(change(item.data()));
+    const before = item.data(), writes = item.db.writes.length;
+    await assert.rejects(item.perform(operation, 0), failure(code), `${operation.type} ${code}`);
+    assert.equal(item.data(), before); assert.equal(item.db.writes.length, writes);
+  }
+  for (const [operation, state] of [[{ type: "notification_release" }, "held"], [requeue(), "failed"]]) {
+    const item = await notified(state, undefined, { email: "persona@example.com\r\nBcc: otra@example.com" }), before = item.data();
+    await assert.rejects(item.perform(operation, 0), failure("invalid_request_fields"));
+    assert.equal(item.data(), before);
+  }
+});
+
+test("a release leaves a first delivery with its original creation date", async () => {
+  const item = await notified("held");
+  await item.perform({ type: "notification_release" }, 0);
+  assert.deepEqual(item.data().notification, { eventId: `${item.reference}:contact.v1`, state: "queued", attempts: 0, createdAt: T0 });
+});
+
+test("a requeue starts a new cycle, keeps the history and counts itself", async () => {
+  const item = await notified("manual_review");
+  const expected = { eventId: `${item.reference}:contact.v1`, state: "queued", attempts: 0, createdAt: T0, payloadHash: cycle.payloadHash, duplicateRiskAccepted: false, ...history };
+  await item.perform(requeue(), 0);
+  assert.deepEqual(item.data().notification, { ...expected, requeueCount: 1 });
+  item.set({ notification: { ...expected, requeueCount: 1, ...cycle, state: "failed", ambiguous: false, firstAttemptAt: T0 + 30 * MINUTE, finishedAt: T0 + 31 * MINUTE } });
+  await item.perform(requeue(), 1);
+  assert.deepEqual(item.data().notification, { ...expected, requeueCount: 2 });
+  // An acceptance covers only the cycle of its own requeue.
+  for (const [revision, accepted] of [[2, true], [3, false]]) {
+    item.set({ notification: { ...item.data().notification, ...cycle, state: "manual_review", finishedAt: T0 + 32 * MINUTE } });
+    await item.perform(requeue(accepted), revision);
+    assert.deepEqual(item.data().notification, { ...expected, requeueCount: revision + 1, duplicateRiskAccepted: accepted });
+  }
+  // Documents without recorded history use the first attempt and ambiguity of their only cycle.
+  const old = await notified("manual_review", { ...cycle, finishedAt: T0 + 6 });
+  await old.perform(requeue(), 0);
+  assert.deepEqual(old.data().notification, { ...expected, eventId: `${old.reference}:contact.v1`, requeueCount: 1 });
+});
+
+test("the duplicate rule depends on past ambiguity and on the exact limit of the window", async () => {
+  const limit = history.dedupAnchorAt + conservativeDedupWindowMs;
+  assert.equal(conservativeDedupWindowMs, 20 * 60 * MINUTE);
+  for (const [everAmbiguous, time, allowed] of [[false, limit + 365 * DAY, true], [true, limit - 1, true], [true, limit, false], [true, limit + DAY, false]]) {
+    const item = await notified("failed", { ...done, ambiguous: false, everAmbiguous }), before = item.data();
+    item.db.at(time);
+    if (allowed) await item.perform(requeue(), 0);
+    else {
+      await assert.rejects(item.perform(requeue(), 0), failure("duplicate_risk_not_accepted"));
+      assert.equal(item.data(), before);
+      await item.perform(requeue(true), 0);
+    }
+    assert.equal(item.data().adminOperations[0].notification.acceptDuplicateRisk, !allowed);
+    assert.equal(item.data().notification.dedupAnchorAt, history.dedupAnchorAt); assert.equal(item.data().notification.everAmbiguous, everAmbiguous);
+  }
+  const unknown = await notified("manual_review", { attempts: 0, finishedAt: T0, everAmbiguous: true });
+  await assert.rejects(unknown.perform(requeue(), 0), failure("duplicate_risk_not_accepted"));
+});
+
+test("a suppressed notification can be requeued only after the spam is corrected", async () => {
+  const item = await notified("suppressed");
+  await item.perform({ type: "classify_spam" }, 0);
+  const suppressed = item.data().notification;
+  await assert.rejects(item.perform(requeue(true), 1), failure("request_still_spam"));
+  await item.perform({ type: "correct_spam", reasonCode: "classification_error" }, 1);
+  assert.equal(item.data().notification, suppressed);
+  await item.perform(requeue(), 2);
+  assert.equal(item.data().notification.state, "queued"); assert.equal(item.data().notification.requeueCount, 1);
+});
+
+test("a manual resolution records its origin without provider ID or technical expiry", async () => {
+  for (const [type, state, resolution] of [["notification_confirm", "accepted", "manual_confirm"], ["notification_abandon", "failed", "manual_abandon"]]) {
+    const item = await notified("manual_review"), { notification: before, expiresAt } = item.data();
+    await item.perform({ type }, 0);
+    assert.deepEqual(item.data().notification, { ...before, state, resolution, finishedAt: T0 + 60 * MINUTE });
+    assert.equal(item.data().expiresAt, expiresAt);
+  }
+});
+
+test("notification operations change nothing but the notification and the audit trail", async () => {
+  for (const [operation, [state]] of notificationOperations) {
+    const item = await notified(state);
+    await item.perform(contact(T0 + MINUTE), 0);
+    await item.perform({ type: "apply_hold", reasonCode: "legal_review", holdReference: "CASE-1" }, 1);
+    const before = item.data();
+    item.db.at(T0 + 2 * 60 * MINUTE);
+    const result = await item.perform(operation, 2), after = item.data();
+    assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort());
+    for (const field of Object.keys(before)) if (!["notification", "adminOperations"].includes(field)) assert.equal(after[field], before[field], field);
+    assert.equal(result.lifecycle.updatedAt, T0 + 60 * MINUTE);
+    const { operationId, requestHash, performedAt, ...entry } = after.adminOperations[2];
+    assert.deepEqual(entry, {
+      operationType: operation.type, performedBy: "test-operator", previousStatus: "active", newStatus: "active", reasonCode: null,
+      notification: { previousState: state, newState: after.notification.state, acceptDuplicateRisk: false },
+    });
+    assert.ok(operationId && requestHash); assert.equal(performedAt.toMillis(), T0 + 2 * 60 * MINUTE);
+    for (const value of Object.values(valid)) if (typeof value === "string") assert.ok(!JSON.stringify([result, after.adminOperations]).includes(value));
+  }
+});
+
+test("notification operations share deduplication, revisions and the audit limit", async () => {
+  const item = await notified("manual_review"), id = randomUUID();
+  await item.perform(requeue(), 0, id);
+  const stored = item.data();
+  assert.equal((await item.perform(requeue(), 0, id)).duplicate, true);
+  await assert.rejects(item.perform(requeue(true), 1, id), failure("operation_conflict"));
+  await assert.rejects(item.perform({ type: "notification_confirm" }, 0), failure("revision_conflict"));
+  assert.equal(item.data(), stored);
+  const [entry] = stored.adminOperations;
+  const adminOperations = Array.from({ length: admin.MAX_OPERATIONS }, () => ({ ...entry, operationId: randomUUID() }));
+  item.set({ adminOperations, notification: { ...stored.notification, ...done, state: "manual_review" } });
+  const full = item.data();
+  await assert.rejects(item.perform(requeue(), admin.MAX_OPERATIONS), failure("audit_limit_reached"));
+  assert.equal(item.data(), full);
+});
+
+test("the notification review classifies deliveries with the job's own validation", async () => {
+  const db = fakeDb(), add = (state, notification, fields) => notified(state, notification, fields, db);
+  const held = await add("held"), queued = await add("queued"), retry = await add("retry"), suppressed = await add("suppressed");
+  const review = await add("manual_review"), clean = await add("manual_review", { ...done, ambiguous: false, everAmbiguous: false });
+  const late = await add("manual_review", { ...done, attempts: 0, reason: "dedup_window_expired", requeueCount: 1, duplicateRiskAccepted: false });
+  const released = await add("held");
+  await add("processing"); await add("accepted"); await add("failed");
+  const badEmail = { email: "persona@example.com\r\nBcc: otra@example.com" };
+  const invalidQueued = await add("queued", undefined, badEmail), invalidHeld = await add("held", undefined, badEmail);
+  const unknown = await add("queued", { attempts: 0, unexpected: true }), foreign = await add("retry", { ...states.retry, eventId: "other" });
+  const stored = new Map(db.documents);
+  const list = async time => (await admin.listRequests(db.at(time), { review: "notification" })).notifications;
+  const limit = T0 + admin.QUEUE_DELAY_NOTICE;
+  assert.deepEqual((await list(limit)).queued, []);
+  assert.deepEqual((await list(limit + 1)).queued, [{ reference: queued.reference, ageMinutes: 30 }]);
+  const result = await list(history.dedupAnchorAt + conservativeDedupWindowMs);
+  assert.deepEqual(result.held, [held.reference, released.reference]);
+  assert.deepEqual(result.retry, [retry.reference]); assert.deepEqual(result.suppressed, [suppressed.reference]);
+  assert.deepEqual(result.manualReview, [
+    { reference: review.reference, anchorAgeMinutes: 1200, requiresAcceptDuplicateRisk: true, dedupWindowExpired: false },
+    { reference: clean.reference, anchorAgeMinutes: 1200, requiresAcceptDuplicateRisk: false, dedupWindowExpired: false },
+    { reference: late.reference, anchorAgeMinutes: 1200, requiresAcceptDuplicateRisk: true, dedupWindowExpired: true },
+  ]);
+  assert.deepEqual(result.skipped, [
+    { reference: invalidQueued.reference, state: "queued", reason: "invalid_request" },
+    { reference: invalidHeld.reference, state: "held", reason: "invalid_request" },
+    { reference: unknown.reference, state: "queued", reason: "invalid_notification" },
+    { reference: foreign.reference, state: "retry", reason: "not_authorized" },
+  ]);
+  assert.ok([...stored].every(([path, data]) => db.documents.get(path) === data));
+  // The wait of a released request starts at its release, not at its creation.
+  db.at(T0 + DAY); await released.perform({ type: "notification_release" }, 0);
+  const waiting = async time => (await list(time)).queued.some(item => item.reference === released.reference);
+  assert.equal(await waiting(T0 + DAY + admin.QUEUE_DELAY_NOTICE), false);
+  assert.equal(await waiting(T0 + DAY + admin.QUEUE_DELAY_NOTICE + 1), true);
+});
+
+test("the command line parses notification commands and keeps their output opaque", async () => {
+  for (const [command, operation] of [
+    [["notification-release"], { type: "notification_release" }], [["notification-confirm"], { type: "notification_confirm" }], [["notification-abandon"], { type: "notification_abandon" }],
+    [["notification-requeue"], requeue()], [["notification-requeue", "--accept-duplicate-risk"], requeue(true)],
+  ]) {
+    const [name, ...flags] = command;
+    assert.deepEqual(parseCommand([name, ...target, ...flags]).request.operation, operation);
+    assert.ok(help.includes(name));
+  }
+  for (const argv of [
+    ["notification-release", "--expected-revision", "0"], ["notification-release", ...target, "--accept-duplicate-risk"],
+    ["notification-requeue", ...target, "--accept-duplicate-risk=yes"], ["notification-requeue", ...target, "--accept-duplicate-risk", "--accept-duplicate-risk"],
+    ["notification-release", "--status", "new"],
+  ]) assert.throws(() => parseCommand(argv), failure("invalid_arguments"), argv.join(" "));
+
+  const item = await notified("manual_review"), out = [], errors = [];
+  item.db.at(T0 + DAY);
+  const cli = (...argv) => run(argv, {}, { out: text => out.push(text), err: text => errors.push(text), open: async () => item.db });
+  const args = ["notification-requeue", "--reference", item.reference, "--expected-revision", "0"];
+  assert.equal(await cli(...args), 1); assert.match(errors.at(-1), /duplicate_risk_not_accepted/);
+  assert.equal(await cli("pending", "--review", "notification"), 0);
+  assert.equal(JSON.parse(out.at(-1)).notifications.manualReview[0].requiresAcceptDuplicateRisk, true);
+  assert.equal(await cli(...args, "--accept-duplicate-risk"), 0);
+  assert.deepEqual(JSON.parse(out.at(-1)).operations[0].notification, { previousState: "manual_review", newState: "queued", acceptDuplicateRisk: true });
+  assert.match(errors.at(-1), /riesgo de duplicado/);
+  const everything = [...out, ...errors].join("\n");
+  for (const value of [valid.name, valid.email, valid.company, valid.description, "payloadHash", "requestHash"]) assert.ok(!everything.includes(value), value);
 });

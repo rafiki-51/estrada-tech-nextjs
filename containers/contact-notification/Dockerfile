@@ -33,7 +33,7 @@ FROM scratch AS runner
 COPY --from=runtime-files /runtime/ /
 WORKDIR /app
 COPY --from=dependencies --chown=0:0 /app/node_modules/ ./node_modules/
-COPY --chown=0:0 --chmod=0444 contact-notification-job.mjs contact-notification-email.mjs ./
+COPY --chown=0:0 --chmod=0444 contact-notification-job.mjs contact-notification-email.mjs contact-notification-event.mjs ./
 ENV NODE_ENV=production
 USER 1000:1000
 RUN ["/usr/local/bin/node", "--input-type=module", "-e", "await import('./contact-notification-job.mjs')"]

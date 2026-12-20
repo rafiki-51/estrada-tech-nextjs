@@ -2,7 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { z } from "zod";
-import { commercialEmail, parseCommercialRequest, recipient, sender } from "./contact-notification-email.mjs";
+import { recipient, sender } from "./contact-notification-email.mjs";
+import {
+  attemptHistory, authorizes, commercialType, exceedsDedupWindow, inspectEvent, maxAttempts, progressFields as progress, timestamp,
+} from "./contact-notification-event.mjs";
 
 const environment = "dev";
 const projectId = "estrada-engineering-dev";
@@ -13,45 +16,22 @@ const windowMs = 60 * minute;
 const sendTimeout = 10_000;
 // Leave 15 seconds of the 60-second task timeout for sending and finalizing.
 const batchClaimBudget = 45_000;
-const maxAttempts = 4;
-// The provider remembers an Idempotency-Key for 24 hours. This shorter window is
-// the longest in which a repeated send may be assumed to be recognized. It reduces
-// duplicates but does not exclude them: delivery is at least once. Not used yet.
-export const conservativeDedupWindowMs = 20 * 60 * minute;
 // A page per query lets the batch step over documents that fail validation.
 const pageSize = 5;
 const maxEventsPerRun = 3;
-const commercialKind = "contact-request-v1";
 const technicalKind = "contact-notification-technical-v1";
 const collectionName = "contactRequests";
 // Prepares a future TTL policy only; nothing here reads expiresAt or deletes.
 const retentionMs = 30 * 24 * 60 * minute;
 // "accepted" means accepted by the provider, not delivered to the recipient.
 const terminalStates = ["accepted", "failed"];
-const pendingStates = ["queued", "retry", "processing"];
 // Fields that only a commercial request has. A technical event carrying any of them
 // is contradictory: it is skipped, so it never receives a technical expiry.
 const requestOnlyFields = ["schemaVersion", "businessStatus", "reference", "privacy", "idempotency"];
-const timestamp = z.number().int().nonnegative();
-const progress = {
-  attempts: z.number().int().min(1).max(maxAttempts),
-  firstAttemptAt: timestamp,
-  payloadHash: z.string().length(64),
-  ambiguous: z.boolean(),
-};
 const notificationSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("queued"), attempts: z.literal(0) }),
   z.object({ state: z.literal("retry"), ...progress, retryAt: timestamp }),
   z.object({ state: z.literal("processing"), ...progress, leaseUntil: timestamp, token: z.uuid() }),
-]);
-
-// The job writes every field of a commercial notification: an unknown one means
-// that something else owns the document, so it is left untouched.
-const commercialFields = { eventId: z.string(), createdAt: timestamp };
-const commercialNotificationSchema = z.discriminatedUnion("state", [
-  z.strictObject({ state: z.literal("queued"), attempts: z.literal(0), ...commercialFields }),
-  z.strictObject({ state: z.literal("retry"), ...progress, ...commercialFields, retryAt: timestamp }),
-  z.strictObject({ state: z.literal("processing"), ...progress, ...commercialFields, leaseUntil: timestamp, token: z.uuid() }),
 ]);
 
 export function jobConfig(env) {
@@ -125,8 +105,6 @@ function technicalExpiry({ state, finishedAt }) {
   return { expiresAt: terminalStates.includes(state) ? Timestamp.fromMillis(finishedAt + retentionMs) : null };
 }
 
-// inspect() returns { current, body } for an event that may be processed, or an
-// enumerated { reason } to skip it without changes. Reasons never carry values.
 const technical = {
   name: "technical",
   kind: technicalKind,
@@ -154,29 +132,25 @@ const technical = {
   rootFields: technicalExpiry,
 };
 
-const commercialType = {
-  name: "commercial",
-  kind: commercialKind,
-  validId: id => /^[a-f0-9]{64}$/.test(id),
-  eventId: id => `${id}:contact.v1`,
-  authorized: data => data.kind === commercialKind && data.schemaVersion === 2,
-  inspect(id, data) {
-    const parsed = commercialNotificationSchema.safeParse(data.notification);
-    if (!parsed.success) return { reason: "invalid_notification" };
-    const request = parseCommercialRequest(id, data);
-    return request ? { current: parsed.data, body: commercialEmail(request, environment) } : { reason: "invalid_request" };
-  },
-  isSpam: data => data.businessStatus === "spam",
-  // Everything outside the notification map belongs to the request lifecycle.
-  rootFields: () => ({}),
-};
+const defined = fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
-function save(transaction, type, ref, data, notification) {
-  const { createdAt } = data.notification;
-  transaction.update(ref, {
-    notification: { ...notification, ...(createdAt === undefined ? {} : { createdAt }) },
-    ...type.rootFields(notification),
-  });
+// Every rewrite keeps the creation date and, for commercial events, the delivery
+// history of all cycles. `unconfirmed` adds an outcome that the cycle's own
+// `ambiguous` does not reflect.
+function save(transaction, type, ref, data, notification, unconfirmed = false) {
+  const { createdAt, requeueCount, duplicateRiskAccepted } = data.notification;
+  let history = {};
+  if (type === commercialType) {
+    const previous = attemptHistory(data.notification);
+    const outcomes = [previous.everAmbiguous, notification.ambiguous, unconfirmed || undefined].filter(value => value !== undefined);
+    history = {
+      dedupAnchorAt: previous.dedupAnchorAt ?? notification.firstAttemptAt,
+      everAmbiguous: outcomes.length ? outcomes.includes(true) : undefined,
+      requeueCount,
+      duplicateRiskAccepted,
+    };
+  }
+  transaction.update(ref, { notification: { ...notification, ...defined({ createdAt, ...history }) }, ...type.rootFields(notification) });
 }
 
 // Returns { state, error? } or { state: "ineligible", reason }. Only those
@@ -186,29 +160,36 @@ async function processEvent(type, { db, id, send, clock, canClaim }) {
   const ref = db.collection(collectionName).doc(id);
   const eventId = type.eventId(id);
   const token = randomUUID();
-  const authorized = data => data !== undefined && type.authorized(data) && data.notification?.eventId === eventId;
-  function finish(transaction, data, progress, state, now, extra = {}) {
-    save(transaction, type, ref, data, { ...progress, eventId, state, finishedAt: now, ...extra });
+  function finish(transaction, data, progress, state, now, extra = {}, unconfirmed = false) {
+    save(transaction, type, ref, data, { ...progress, eventId, state, finishedAt: now, ...extra }, unconfirmed);
     return state;
   }
   const claim = await db.runTransaction(async transaction => {
     const data = (await transaction.get(ref)).data();
-    if (!authorized(data)) return { state: "ineligible", reason: "not_authorized" };
-    if (!pendingStates.includes(data.notification.state)) return { state: "ineligible", reason: "not_pending" };
-    const { reason, current, body } = type.inspect(id, data, canClaim !== undefined);
+    const { reason, current, body } = inspectEvent(type, id, data, canClaim !== undefined);
     if (reason) return { state: "ineligible", reason };
     if (canClaim && !canClaim()) return { state: "budget_exhausted" };
     const now = clock();
     if (current.state === "processing" && current.leaseUntil > now) return { state: "waiting" };
     const ambiguous = current.state === "processing" || current.ambiguous === true;
+    const previous = defined({
+      attempts: current.attempts, firstAttemptAt: current.firstAttemptAt, payloadHash: current.payloadHash,
+      ambiguous: current.state === "queued" ? undefined : ambiguous,
+    });
+    // A requeued event may have an ambiguous attempt in an earlier cycle.
+    const unconfirmed = ambiguous || current.everAmbiguous === true;
     // Same transaction as the claim, so a classification is either seen here or
     // follows the claim. In the latter case the send in progress is not cancelled
     // and finishes normally; a later attempt would find the classification here.
     if (type.isSpam(data)) {
-      const previous = current.state === "queued" ? { attempts: 0 } : {
-        attempts: current.attempts, firstAttemptAt: current.firstAttemptAt, payloadHash: current.payloadHash, ambiguous,
-      };
-      return { state: finish(transaction, data, previous, ambiguous ? "manual_review" : "suppressed", now, { reason: "spam" }), error: "spam" };
+      return { state: finish(transaction, data, previous, unconfirmed ? "manual_review" : "suppressed", now, { reason: "spam" }), error: "spam" };
+    }
+    // Checked before every send, whatever the state: time may have passed since the
+    // requeue that authorized this cycle or since the previous attempt.
+    if (type === commercialType && current.duplicateRiskAccepted !== true &&
+        exceedsDedupWindow({ ...current, everAmbiguous: unconfirmed }, now)) {
+      const reason = "dedup_window_expired";
+      return { state: finish(transaction, data, previous, "manual_review", now, { reason }), error: reason };
     }
     const payloadHash = createHash("sha256").update(body).digest("hex");
     const firstAttemptAt = current.firstAttemptAt ?? now;
@@ -245,7 +226,7 @@ async function processEvent(type, { db, id, send, clock, canClaim }) {
   const state = await db.runTransaction(async transaction => {
     const data = (await transaction.get(ref)).data();
     const now = clock();
-    if (!authorized(data) || data.notification.state !== "processing" ||
+    if (!authorizes(type, id, data) || data.notification.state !== "processing" ||
         data.notification.token !== token || claim.leaseUntil <= now) return "waiting";
     if (result.kind === "accepted") {
       return finish(transaction, data, claim.progress, "accepted", now, result.providerId ? { providerId: result.providerId } : {});
@@ -256,7 +237,9 @@ async function processEvent(type, { db, id, send, clock, canClaim }) {
       save(transaction, type, ref, data, { ...progress, eventId, state: "retry", retryAt });
       return "retry";
     }
-    return finish(transaction, data, progress, progress.ambiguous || result.kind === "review" ? "manual_review" : "failed", now);
+    // A conflict means that the provider already knows the key: the event may have been sent.
+    const conflict = result.kind === "review";
+    return finish(transaction, data, progress, progress.ambiguous || conflict ? "manual_review" : "failed", now, {}, conflict);
   });
   return { state, ...(error ? { error } : {}) };
 }
@@ -280,7 +263,7 @@ export async function processContactNotificationBatch({
   const events = db.collection(collectionName);
   const sources = [
     { type: technical, events: events.where("kind", "==", technicalKind).where("environment", "==", environment) },
-    ...(commercial ? [{ type: commercialType, events: events.where("kind", "==", commercialKind) }] : []),
+    ...(commercial ? [{ type: commercialType, events: events.where("kind", "==", commercialType.kind) }] : []),
   ];
   // Recoveries come first. Within each state, kinds alternate.
   const queries = [
