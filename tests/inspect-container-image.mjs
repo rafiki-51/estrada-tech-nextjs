@@ -105,6 +105,8 @@ const expectedDebian = {
   ...Object.fromEntries(["util-linux", "util-linux-extra", "mount", "libblkid1", "libmount1", "libsmartcols1", "libuuid1"].map(name => [name, "2.38.1-5+deb12u4"])),
   ...Object.fromEntries(["libpam0g", "libpam-modules", "libpam-modules-bin", "libpam-runtime"].map(name => [name, "1.5.2-6+deb12u3"])),
   zlib1g: "1:1.2.13.dfsg-1+deb12u1",
+  libzstd1: "1.5.4+dfsg2-5+deb12u1",
+  login: "1:4.13.1+dfsg1-0+deb12u1", passwd: "1:4.13.1+dfsg1-0+deb12u1",
 };
 for (const [name, expected] of Object.entries(expectedDebian)) {
   const paragraph = debianStatus.split(/\n\n/).find(value => value.startsWith(`Package: ${name}\n`));

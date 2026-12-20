@@ -36,7 +36,8 @@ RUN set -eu; \
     util-linux=2.38.1-5+deb12u4 util-linux-extra=2.38.1-5+deb12u4 \
     libpam0g=1.5.2-6+deb12u3 libpam-modules=1.5.2-6+deb12u3 \
     libpam-modules-bin=1.5.2-6+deb12u3 libpam-runtime=1.5.2-6+deb12u3 \
-    zlib1g=1:1.2.13.dfsg-1+deb12u1'; \
+    zlib1g=1:1.2.13.dfsg-1+deb12u1 libzstd1=1.5.4+dfsg2-5+deb12u1 \
+    login=1:4.13.1+dfsg1-0+deb12u1 passwd=1:4.13.1+dfsg1-0+deb12u1'; \
     apt-get update --error-on=any; \
     for spec in $packages; do \
       apt-cache show "$spec" | grep -E '^(Package|Version|Filename|SHA256):'; \
