@@ -7,5 +7,7 @@ const test = process.argv[2] === "--test";
 if (process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8280" || process.env.CONTACT_FIRESTORE_PROJECT !== "demo-estrada-contact") throw new Error("Emulator required; no cloud fallback");
 const args = test ? ["--test", ...(process.env.CONTACT_TEST_PATTERN ? [`--test-name-pattern=${process.env.CONTACT_TEST_PATTERN}`] : []), "tests/contact-backend.integration.mjs"] : ["scripts/app.mjs", "dev", "--env=local", "--profile=review", "--origin=http://127.0.0.1:3184", "--port=3184", "--host=127.0.0.1"];
 const child = spawn(process.execPath, args, { cwd: root, env: process.env, stdio: "inherit", windowsHide: true });
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
+// Windows: the child receives Ctrl+C from the console; kill() would skip its cleanup.
+process.on("SIGINT", () => { if (process.platform !== "win32") child.kill("SIGINT"); });
+process.on("SIGTERM", () => child.kill("SIGTERM"));
 child.on("exit", code => { process.exitCode = code ?? 1; });

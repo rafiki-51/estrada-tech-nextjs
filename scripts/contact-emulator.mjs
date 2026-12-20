@@ -36,6 +36,9 @@ if (fs.existsSync(javaRoot)) {
 }
 const command = `"${process.execPath}" "${path.join(root, "scripts/contact-emulator-task.mjs")}" ${mode}`;
 const child = spawn(process.execPath, [cli, "emulators:exec", "--only", "firestore", "--project", "demo-estrada-contact", "--config", config, command], { cwd: tools, env, stdio: "inherit", windowsHide: true });
-for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => child.kill(signal));
+// On Windows the console already delivers Ctrl+C to the child, and kill() would
+// terminate it before its own cleanup. Keep the listener: it makes us wait for exit.
+process.on("SIGINT", () => { if (process.platform !== "win32") child.kill("SIGINT"); });
+process.on("SIGTERM", () => child.kill("SIGTERM"));
 child.on("error", error => { console.error(error.message); process.exitCode = 1; });
 child.on("exit", code => { process.exitCode = code ?? 1; });

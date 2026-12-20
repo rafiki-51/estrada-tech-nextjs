@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local evidence and tools, not versioned:
+    ".container-evidence/**",
   ]),
 ]);
 
