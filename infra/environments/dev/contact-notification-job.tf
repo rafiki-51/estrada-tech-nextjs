@@ -28,14 +28,37 @@ locals {
   contact_notification_job_name = "estrada-contact-notifications-dev"
   contact_notification_enabled  = var.contact_notification_batch_enabled || var.contact_notification_event_id != null
   contact_notification_approval = {
-    image              = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/contact-notification@sha256:ee2aa9c6309285f2d2721db7a295b0208bb1a425a2b3361f18974f4902077c29"
+    image              = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/contact-notification@sha256:32d9c13f5ff63321ef75bf32a603c18890eb8ac1d6a8b28061e9ce5646518cd0"
     expected_job_name  = "estrada-contact-notifications-dev"
     project_id         = "estrada-engineering-dev"
     environment        = "dev"
     production_allowed = false
-    expires_at         = "2027-01-08T00:00:00-06:00"
+    expires_at         = "2027-02-15T00:00:00-06:00"
     glibc_version      = "2.36-9+deb12u15"
-    residual_cves      = ["CVE-2026-146837", "CVE-2026-84243", "CVE-2026-146838"]
+    residual_cves = [
+      "CVE-2026-121757",
+      "CVE-2026-124024",
+      "CVE-2026-145112",
+      "CVE-2026-146837",
+      "CVE-2026-146838",
+      "CVE-2026-148716",
+      "CVE-2026-18374",
+      "CVE-2026-19499",
+      "CVE-2026-19542",
+      "CVE-2026-5435",
+      "CVE-2026-5450",
+      "CVE-2026-5928",
+      "CVE-2026-6238",
+      "CVE-2026-6368",
+      "CVE-2026-6791",
+      "CVE-2026-77117",
+      "CVE-2026-80489",
+      "CVE-2026-84243",
+      "CVE-2026-8674",
+      "CVE-2026-86805",
+      "CVE-2026-89092",
+      "CVE-2026-95818",
+    ]
   }
 }
 
@@ -120,7 +143,7 @@ resource "google_cloud_run_v2_job" "contact_notification" {
         !local.contact_notification_approval.production_allowed &&
         timecmp(plantimestamp(), local.contact_notification_approval.expires_at) < 0
       )
-      error_message = "The digest-specific glibc risk acceptance applies only to DEV and expires on 2027-01-08 at 00:00 Costa Rica time."
+      error_message = "The digest-specific glibc risk acceptance applies only to DEV and expires on 2027-02-15 at 00:00 Costa Rica time."
     }
     precondition {
       condition     = !local.contact_notification_enabled || local.contact_notification_job_name == local.contact_notification_approval.expected_job_name
