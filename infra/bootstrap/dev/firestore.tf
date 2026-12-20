@@ -96,6 +96,29 @@ resource "google_firestore_index" "contact_notification" {
   }
 }
 
+# Commercial requests carry no environment field. The job queries them only when
+# CONTACT_COMMERCIAL_NOTIFICATION is enabled; these indexes must exist before then.
+resource "google_firestore_index" "contact_commercial_notification" {
+  for_each = var.firestore_dev_ready ? toset([
+    "notification.leaseUntil",
+    "notification.retryAt",
+    "notification.createdAt",
+  ]) : toset([])
+
+  project     = google_project.dev.project_id
+  database    = google_firestore_database.contact[0].name
+  collection  = "contactRequests"
+  query_scope = "COLLECTION"
+
+  dynamic "fields" {
+    for_each = ["kind", "notification.state", each.value]
+    content {
+      field_path = fields.value
+      order      = "ASCENDING"
+    }
+  }
+}
+
 # TTL policies live in firestore-ttl.tf and are disabled by default.
 output "firestore_dev_preparation" {
   description = "Configuration and identity only; does not imply deployment, SDK compatibility or verified live IAM."

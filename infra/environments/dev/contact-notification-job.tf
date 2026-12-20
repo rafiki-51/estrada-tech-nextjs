@@ -88,6 +88,10 @@ resource "google_cloud_run_v2_job" "contact_notification" {
           name  = "CONTACT_NOTIFICATION_BATCH"
           value = var.contact_notification_batch_enabled ? "1" : "0"
         }
+        env {
+          name  = "CONTACT_COMMERCIAL_NOTIFICATION"
+          value = var.contact_commercial_notification_enabled ? "1" : "0"
+        }
         dynamic "env" {
           for_each = var.contact_notification_event_id[*]
           content {

@@ -39,3 +39,10 @@ variable "contact_hmac_secret_version" {
     error_message = "Use a positive numeric secret version or null to omit CONTACT_HMAC_KEY."
   }
 }
+
+variable "contact_commercial_notification_enabled" {
+  description = "Queue new DEV contact requests and let the job email them. Requires images that support it and the commercial Firestore indexes."
+  type        = bool
+  default     = false
+  nullable    = false
+}

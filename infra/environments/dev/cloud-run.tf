@@ -60,6 +60,10 @@ resource "google_cloud_run_v2_service" "dev" {
         name  = "APP_ORIGIN"
         value = local.app_origin
       }
+      env {
+        name  = "CONTACT_COMMERCIAL_NOTIFICATION"
+        value = var.contact_commercial_notification_enabled ? "1" : "0"
+      }
       dynamic "env" {
         for_each = var.contact_origin_probe_secret_version[*]
         content {
