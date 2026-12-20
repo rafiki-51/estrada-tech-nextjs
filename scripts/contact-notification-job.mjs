@@ -101,6 +101,8 @@ function technicalExpiry(data, { state, finishedAt }) {
   if (commercialFields.some(name => data[name] !== undefined)) return {};
   // Every other state, manual_review included, still needs attention: no expiry,
   // not even one left behind by a terminal event that was queued again by hand.
+  // Until the job claims such an event the stale date remains, so a manual requeue
+  // must clear expiresAt in the same write (see infra/bootstrap/dev/firestore-ttl.tf).
   return { expiresAt: terminalStates.includes(state) ? Timestamp.fromMillis(finishedAt + retentionMs) : null };
 }
 

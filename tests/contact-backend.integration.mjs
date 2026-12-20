@@ -228,7 +228,7 @@ test("real handler validates server-side, bounds body, charges invalid attempts 
 });
 
 test("outdated versions create nothing and spend no new-request quota; stored ones survive retries", async () => {
-  const origin = randomUUID(), key = randomUUID(), now = Date.now(), next = "review-v3";
+  const origin = randomUUID(), key = randomUUID(), now = Date.now(), next = "review-v9999";
   const save = (version, k, current, time = now) => store.persistContact(db, valid, "home", version, k, origin, cfg.hmacKey, time, current);
   const first = await save(privacyVersion, key);
   assert.equal((await save(privacyVersion, key)).duplicate, true);
@@ -248,14 +248,14 @@ test("outdated versions create nothing and spend no new-request quota; stored on
   assert.equal((await db.doc(`contactLimits/new-15m-v1-${origin}`).get()).data().times.length, 1);
 });
 
-test("a historical review-v1 record is recognized through its original hash and never rewritten", async () => {
+for (const version of ["review-v1", "review-v2"]) test(`a historical ${version} record is recognized through its original hash and never rewritten`, async () => {
   const origin = randomUUID(), key = randomUUID(), now = Date.now();
   const id = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
   // Formula used before versions were submitted by the form; do not derive it from the store.
-  const payloadHash = createHmac("sha256", cfg.hmacKey).update(JSON.stringify({ version: 1, ...valid, source: "home", privacy: "review-v1" })).digest("hex");
-  const historical = { schemaVersion: 1, reference: id, ...valid, source: "home", createdAt: now, updatedAt: now, privacy: { acceptedAt: now, noticeVersion: "review-v1", mode: "test" }, idempotency: { version: 1, payloadHash, validUntil: now + 7 * 86400000 } };
+  const payloadHash = createHmac("sha256", cfg.hmacKey).update(JSON.stringify({ version: 1, ...valid, source: "home", privacy: version })).digest("hex");
+  const historical = { schemaVersion: 1, reference: id, ...valid, source: "home", createdAt: now, updatedAt: now, privacy: { acceptedAt: now, noticeVersion: version, mode: "test" }, idempotency: { version: 1, payloadHash, validUntil: now + 7 * 86400000 } };
   await db.doc(`contactRequests/${id}`).set(historical);
-  assert.equal((await store.persistContact(db, valid, "home", "review-v1", key, origin, cfg.hmacKey, now)).duplicate, true);
+  assert.equal((await store.persistContact(db, valid, "home", version, key, origin, cfg.hmacKey, now)).duplicate, true);
   await assert.rejects(store.persistContact(db, valid, "home", privacyVersion, key, origin, cfg.hmacKey, now), e => e.code === "idempotency_conflict");
   assert.deepEqual((await db.doc(`contactRequests/${id}`).get()).data(), historical);
 });
@@ -270,10 +270,12 @@ test("handler rejects missing, malformed or outdated versions and client-control
     { values: { ...valid, mode: "commercial" }, privacyVersion },
   ];
   for (const body of bodies) assert.equal((await handler.receiveContact(req(body), app, env)).status, 422, JSON.stringify(Object.keys(body)));
-  const outdated = await handler.receiveContact(req({ values: valid, privacyVersion: "review-v1" }), app, env);
-  assert.equal(outdated.status, 409);
-  assert.deepEqual(await outdated.json(), { error: "privacy_version_outdated" });
-  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 1);
+  for (const version of ["review-v1", "review-v2"]) {
+    const outdated = await handler.receiveContact(req({ values: valid, privacyVersion: version }), app, env);
+    assert.equal(outdated.status, 409);
+    assert.deepEqual(await outdated.json(), { error: "privacy_version_outdated" });
+  }
+  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 2);
 });
 
 test("hydrated form stores through its real handler, blocks double click and retries with the same key", async () => {

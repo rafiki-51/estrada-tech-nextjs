@@ -34,6 +34,7 @@ const sections: readonly PrivacySection[] = [
         "Origen de la solicitud dentro del sitio, cuando está disponible: inicio, servicios o portafolio.",
         "Referencia, fechas y estados de la solicitud y de su notificación.",
         "Constancia del consentimiento, con su fecha y la versión del aviso.",
+        "Historial de gestión de la solicitud: operaciones realizadas, sus fechas, quién las realizó y motivos codificados.",
         "Identificadores técnicos seudonimizados para prevenir abusos y duplicados. El identificador para prevenir abusos se deriva de la dirección IP mediante una función criptográfica con clave.",
       ] },
       { kind: "text", text: "Cuando nos escribís por correo u otro canal comercial, recibimos los datos de contacto y el contenido que decidás incluir." },
@@ -51,7 +52,7 @@ const sections: readonly PrivacySection[] = [
   {
     id: "consentimiento", title: "Consentimiento",
     blocks: [
-      { kind: "text", text: "El envío del formulario requiere tu aceptación expresa. Con la solicitud se registran la fecha de aceptación y la versión del aviso o de la política correspondiente." },
+      { kind: "text", text: "El envío del formulario requiere tu aceptación expresa. Con la solicitud se registran la fecha de aceptación y la versión del aviso o de la política correspondiente. Esa constancia no se modifica durante la gestión de la solicitud." },
       { kind: "text", text: "Podés revocar tu consentimiento por medio del correo de privacidad. La revocación no tiene efectos retroactivos y puede impedir que continuemos atendiendo una consulta o negociación." },
       { kind: "text", text: "La empresa es un dato opcional. Si no proporcionás los datos obligatorios o no aceptás su tratamiento, no podremos recibir la solicitud mediante el formulario." },
       { kind: "current", text: "La casilla del formulario de revisión registra el identificador que vincula su aviso con este borrador. Esa aceptación es únicamente de prueba y no constituye un consentimiento comercial definitivo." },
@@ -84,15 +85,28 @@ const sections: readonly PrivacySection[] = [
   {
     id: "retencion", title: "Retención",
     blocks: [
-      { kind: "text", text: "Los plazos definidos como política objetivo son:" },
+      { kind: "text", text: "Los plazos previstos para las solicitudes y otras comunicaciones comerciales son:" },
       { kind: "list", items: [
-        "Consultas e información comercial: seis meses desde la última interacción comercial.",
-        "Spam: treinta días.",
-        "Registros técnicos de notificaciones: treinta días.",
+        "Solicitudes nuevas, todavía sin gestión: seis meses naturales desde su recepción.",
+        "Solicitudes activas: mientras exista una relación comercial activa. Se prevé revisarlas cuando pasen seis meses naturales sin interacciones comerciales.",
+        "Solicitudes cerradas: seis meses naturales desde la última interacción comercial.",
+        "Solicitudes rechazadas: treinta días desde el rechazo.",
+        "Spam: treinta días desde su clasificación.",
+        "Consultas recibidas por correo u otros canales comerciales: seis meses naturales desde la última interacción comercial.",
       ] },
-      { kind: "text", text: "Podrán aplicarse excepciones justificadas para casos activos y obligaciones legales." },
-      { kind: "planned", text: "La información se eliminará al finalizar el período correspondiente. Estos plazos están pendientes de implementación efectiva." },
-      { kind: "current", text: "No existe todavía un mecanismo de retención y eliminación automática." },
+      { kind: "text", text: "Dos reglas pueden ampliar esos plazos:" },
+      { kind: "list", items: [
+        "Margen de seguridad: al cerrar una solicitud, corregir una clasificación de spam o levantar una retención legal, la solicitud se conserva al menos treinta días más desde esa operación.",
+        "Retención legal: cuando exista un motivo legal justificado, la eliminación se suspende mientras ese motivo se mantenga. Se prevé revisar cada retención a los noventa días.",
+      ] },
+      { kind: "text", text: "Los plazos previstos para los registros técnicos son:" },
+      { kind: "list", items: [
+        "Notificaciones finalizadas: treinta días desde su finalización. Las que sigan pendientes o requieran revisión se conservan hasta resolverse.",
+        "Registros temporales para limitar solicitudes: veinticuatro horas desde el cierre de la ventana de control, que es de quince minutos o de un día UTC.",
+      ] },
+      { kind: "text", text: "La constancia del consentimiento y el historial de gestión forman parte de la solicitud: se conservan y se eliminan junto con ella." },
+      { kind: "planned", text: "Los registros vencidos del formulario y de los sistemas técnicos se eliminarán mediante un proceso automático. La eliminación no será inmediata: podrá completarse algún tiempo después del vencimiento." },
+      { kind: "current", text: "El sistema de revisión ya calcula las fechas de vencimiento de los registros nuevos, pero la eliminación automática no está activada y ningún registro se elimina por este medio. El tratamiento de los registros anteriores sin fecha de vencimiento está pendiente de definición." },
     ],
   },
   {
@@ -117,7 +131,7 @@ const sections: readonly PrivacySection[] = [
     id: "modificaciones", title: "Modificaciones",
     blocks: [
       { kind: "text", text: "Cada versión de esta política tendrá un número y, una vez aprobada, una fecha de entrada en vigor. Cuando un cambio lo requiera, solicitaremos nuevamente tu consentimiento." },
-      { kind: "current", text: "Este documento es la versión 1.0 — Borrador y no tiene fecha de entrada en vigor." },
+      { kind: "current", text: "Este documento es la versión 1.1 — Borrador y no tiene fecha de entrada en vigor." },
     ],
   },
   {
@@ -130,11 +144,11 @@ const sections: readonly PrivacySection[] = [
 ];
 
 export const privacyPolicy = {
-  version: "Versión 1.0 — Borrador",
+  version: "Versión 1.1 — Borrador",
   noticeVersion: PRIVACY_NOTICE.version,
   email: "privacy@estradatechsolutions.com",
   intro: "Cómo prevé Estrada Engineering recopilar, utilizar y proteger la información personal de quienes se comunican con nosotros.",
   draftNotice: "Este documento está pendiente de aprobación legal. No está vigente, no produce efectos como política definitiva y puede cambiar antes de su publicación.",
-  pending: ["El formulario comercial en el sitio público.", "La retención y eliminación automática de datos.", "El procedimiento administrativo para atender solicitudes de los titulares."],
+  pending: ["El formulario comercial en el sitio público.", "La eliminación automática de datos al vencer los plazos.", "El procedimiento administrativo para atender solicitudes de los titulares."],
   sections,
 } as const;

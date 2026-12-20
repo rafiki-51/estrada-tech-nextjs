@@ -76,7 +76,7 @@ test("REVIEW renders the complete, non-indexable draft and its footer link", asy
     const anchors = [...html.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
     assert.equal(anchors.length, 12);
     for (const anchor of anchors) assert.ok(ids.includes(anchor), anchor);
-    for (const text of ["Borrador no vigente", "Versión 1.0 — Borrador", "Sin fecha de entrada en vigor", "review-v2", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
+    for (const text of ["Borrador no vigente", "Versión 1.1 — Borrador", "Sin fecha de entrada en vigor", "review-v3", "la eliminación automática no está activada", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
     assert.ok(footer(load).includes('href="/privacy"'));
   }
 });
@@ -112,17 +112,32 @@ test("the form is available exactly where its policy is", async () => {
 });
 
 // Editorial control. If this fails because the notice or the policy text changed,
-// raise PRIVACY_NOTICE.version and record the new pair here. Never replace the
-// fingerprint of an existing version that has already been deployed.
+// archive the superseded text in docs/privacy-history, raise PRIVACY_NOTICE.version
+// and record the new pair here. Never replace the fingerprint of an existing version
+// that has already been deployed.
 const fingerprints = {
   "review-v2": "5271edf636fdef8b32bef598e47451161d0abe89673a356a051881561f2c51e8",
+  "review-v3": "7195fb4a415111a0566f2c6a3e4048180379c303814b0230b5f75c6471e2fc78",
 };
+const fingerprint = (notice, policy) => createHash("sha256").update(JSON.stringify({ notice, policy })).digest("hex");
 test("notice and policy text match the fingerprint recorded for their version", async () => {
   const load = sourceLoader(resolveConfig(localReview));
   const { PRIVACY_NOTICE } = load("src/lib/contact/schema.ts");
   const html = renderToStaticMarkup(await load("src/app/privacy/page.tsx").default());
   // Visible text only: styles and markup attributes do not require a new version.
   const policy = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "\n").replace(/\n+/g, "\n").trim();
-  const actual = createHash("sha256").update(JSON.stringify({ notice: PRIVACY_NOTICE, policy })).digest("hex");
-  assert.equal(actual, fingerprints[PRIVACY_NOTICE.version], "El texto cambió: actualizá la versión y registrá su huella");
+  assert.equal(fingerprint(PRIVACY_NOTICE, policy), fingerprints[PRIVACY_NOTICE.version], "El texto cambió: actualizá la versión y registrá su huella");
+});
+
+test("every superseded version keeps an unaltered archive of its notice and policy", () => {
+  const current = sourceLoader(resolveConfig(localReview))("src/lib/contact/schema.ts").PRIVACY_NOTICE.version;
+  const superseded = Object.keys(fingerprints).filter(version => version !== current);
+  assert.ok(superseded.includes("review-v2"));
+  for (const version of superseded) {
+    const { notice, policy } = JSON.parse(fs.readFileSync(`docs/privacy-history/${version}.json`, "utf8"));
+    assert.equal(notice.version, version);
+    assert.equal(fingerprint(notice, policy), fingerprints[version], version);
+  }
+  // Historical evidence is never part of an application image.
+  for (const profile of ["public", "review"]) assert.ok(!allowedFiles(profile).some(file => file.startsWith("docs/")));
 });

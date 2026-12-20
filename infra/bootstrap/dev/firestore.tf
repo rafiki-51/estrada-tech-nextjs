@@ -96,7 +96,7 @@ resource "google_firestore_index" "contact_notification" {
   }
 }
 
-# Do not attach TTL to commercial records before policy approval.
+# TTL policies live in firestore-ttl.tf and are disabled by default.
 output "firestore_dev_preparation" {
   description = "Configuration and identity only; does not imply deployment, SDK compatibility or verified live IAM."
   value = {
@@ -107,7 +107,7 @@ output "firestore_dev_preparation" {
     edition                   = "STANDARD"
     runtime_service_account   = google_service_account.cloudrun_runtime.email
     runtime_permissions       = local.contact_firestore_permissions
-    ttl_configured            = false
+    ttl_configured            = var.firestore_contact_limits_ttl_enabled || var.firestore_contact_requests_ttl_enabled
     composite_indexes_managed = length(google_firestore_index.contact_notification) > 0
     pitr_enabled              = false
     backup_schedule_managed   = false
