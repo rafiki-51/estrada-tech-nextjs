@@ -2,6 +2,8 @@ import "server-only";
 import { createHash, createHmac } from "node:crypto";
 import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { PRIVACY_NOTICE } from "../schema";
+import { createLifecycle } from "./lifecycle";
+import { storedLifecycle } from "./lifecycle-record";
 import { ContactFailure, emulatorEndpoint, type ContactConfig } from "./policy";
 import type { ContactValues, ContactSource } from "@/types/contact";
 
@@ -75,8 +77,8 @@ export async function persistContact(db: Firestore, input: ContactValues, source
     if (times.length >= 5) throw new ContactFailure(429, "rate_limited", wait(times, now));
     if (count >= 20) throw new ContactFailure(429, "rate_limited", Math.max(1, Math.ceil(((day + 1) * DAY - now) / 1000)));
     tx.create(request, {
-      schemaVersion: 1, reference: requestId, ...input, source: source ?? null,
-      createdAt: now, updatedAt: now, businessStatus: "new", closeOutcome: null,
+      reference: requestId, ...input, source: source ?? null,
+      ...storedLifecycle(createLifecycle(now)),
       privacy: { acceptedAt: now, noticeVersion: privacyVersion, mode: "test" },
       idempotency: { version: 1, payloadHash, validUntil: now + 7 * DAY },
       notification: { state: "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },

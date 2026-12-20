@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/app.mjs dev",
     "dev:contact": "node scripts/contact-emulator.mjs --dev",
+    "contact:admin": "node scripts/contact-admin.mjs",
     "test:contact": "node scripts/contact-emulator.mjs --test",
     "build": "node scripts/app.mjs build",
     "build:public": "node scripts/app.mjs build --env=local --profile=public --origin=http://127.0.0.1:3000",

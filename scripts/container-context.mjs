@@ -113,6 +113,8 @@ export const commonFiles = Object.freeze([
   "src/lib/contact/navigation.ts",
   "src/lib/contact/schema.ts",
   "src/lib/contact/server/handler.ts",
+  "src/lib/contact/server/lifecycle-record.ts",
+  "src/lib/contact/server/lifecycle.ts",
   "src/lib/contact/server/policy.ts",
   "src/lib/contact/server/store.ts",
   "src/lib/privacy/availability.ts",

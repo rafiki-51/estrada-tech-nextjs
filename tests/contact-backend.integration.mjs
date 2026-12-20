@@ -238,7 +238,7 @@ test("outdated versions create nothing and spend no new-request quota; stored on
   await assert.rejects(save(privacyVersion, key, next, now + 7 * 86400000), e => e.code === "idempotency_expired");
   const data = (await db.doc(`contactRequests/${first.reference}`).get()).data();
   assert.deepEqual(data.privacy, { acceptedAt: now, noticeVersion: privacyVersion, mode: "test" });
-  assert.equal(data.consent, true); assert.equal(data.privacyVersion, undefined); assert.equal(data.schemaVersion, 1);
+  assert.equal(data.consent, true); assert.equal(data.privacyVersion, undefined); assert.equal(data.schemaVersion, 2);
 
   const rejected = randomUUID();
   await assert.rejects(save(privacyVersion, rejected, next), e => e.status === 409 && e.code === "privacy_version_outdated");
