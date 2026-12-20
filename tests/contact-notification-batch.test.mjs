@@ -1,20 +1,25 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { Timestamp } from "@google-cloud/firestore";
 import {
+  conservativeDedupWindowMs,
   jobConfig,
   processContactNotification,
   processContactNotificationBatch,
 } from "../scripts/contact-notification-job.mjs";
 
 const minute = 60_000;
+const retention = 30 * 24 * 60 * minute;
+const request = { name: "Persona ficticia", email: "persona@example.com", company: "Ejemplo", service: "software-engineering", description: "Necesitamos una prueba ficticia del formulario." };
 
 function fixture() {
   const documents = new Map();
   const reads = [];
   const claims = [];
   const writes = [];
+  const updated = [];
+  const logs = [];
   const field = (data, path) => path.split(".").reduce((value, key) => value?.[key], data);
   let now = 10 * minute;
   let elapsed = 0;
@@ -55,13 +60,24 @@ function fixture() {
       },
       update: ({ id }, data) => {
         writes.push(id);
+        updated.push([id, Object.keys(data)]);
         Object.assign(documents.get(id), data);
       },
     }),
   };
   const clock = () => now;
   return {
-    reads, claims, writes,
+    reads, claims, writes, updated, logs,
+    commercial(fields = {}, notification = {}) {
+      const id = createHash("sha256").update(randomUUID()).digest("hex");
+      documents.set(id, {
+        reference: id, kind: "contact-request-v1", schemaVersion: 2, businessStatus: "new", ...request,
+        createdAt: now, updatedAt: now, lastCommercialInteractionAt: Timestamp.fromMillis(now), expiresAt: Timestamp.fromMillis(99 * retention),
+        retentionHold: { active: true, reasonCode: "legal_review" }, adminOperations: [{ operationId: "x" }],
+        ...fields, notification: { eventId: `${id}:contact.v1`, state: "queued", attempts: 0, createdAt: now, ...notification },
+      });
+      return id;
+    },
     add(notification = {}, fields = {}) {
       const id = `notify-dev-${randomUUID()}`;
       documents.set(id, {
@@ -75,7 +91,7 @@ function fixture() {
     advance: duration => { now += duration; elapsed += duration; },
     beforeRead: callback => { beforeRead = callback; },
     manual: (eventId, send) => processContactNotification({ db, eventId, clock, send }),
-    batch: send => processContactNotificationBatch({ db, clock, send, elapsedClock: () => elapsed }),
+    batch: (send, commercial) => processContactNotificationBatch({ db, clock, send, commercial, elapsedClock: () => elapsed, log: entry => logs.push(entry) }),
   };
 }
 
@@ -128,7 +144,7 @@ test("batch selects one candidate per state, recovers an expired lease and reuse
     assert.equal(job.state(expired).ambiguous, true);
     assert.equal(job.state(retry).attempts, 2);
     assert.deepEqual(job.reads.map(({ order, limit }) => [order, limit]), [
-      ["notification.leaseUntil", 1], ["notification.retryAt", 1], ["notification.createdAt", 1],
+      ["notification.leaseUntil", 5], ["notification.retryAt", 5], ["notification.createdAt", 5],
     ]);
     for (const id of [held, ordinary, prd, live, future, newest]) {
       assert.equal(job.claims.includes(id), false);
@@ -178,7 +194,6 @@ test("batch checks remaining time again after the transaction read", async () =>
   assert.deepEqual(job.writes, []);
 });
 
-const retention = 30 * 24 * 60 * minute;
 const expiry = data => { assert.ok(data.expiresAt instanceof Timestamp); return data.expiresAt.toMillis(); };
 
 test("accepted and failed events expire exactly 30 days after finishing and are never extended", async () => {
@@ -233,12 +248,19 @@ test("a technical expiry never reaches documents with commercial data", async ()
     assert.equal(job.data(id).expiresAt, commercial); assert.deepEqual(job.state(id), before);
   }
   assert.deepEqual(job.writes, []);
-  // Contradictory documents keep their previous processing but not a deletion date.
-  for (const name of ["schemaVersion", "businessStatus", "reference", "privacy", "idempotency"]) {
-    const kept = job.add({}, { [name]: "x", expiresAt: commercial }), none = job.add({}, { [name]: "x" });
-    for (const id of [kept, none]) assert.equal(await job.manual(id, () => accepted), "accepted");
-    assert.equal(job.data(kept).expiresAt, commercial);
-    assert.equal("expiresAt" in job.data(none), false);
+  // Contradictory technical documents are skipped unchanged, with or without an expiry.
+  const names = ["schemaVersion", "businessStatus", "reference", "privacy", "idempotency"];
+  for (const extra of [{}, { expiresAt: commercial }]) {
+    const mixed = fixture(), ids = names.map(name => mixed.add({}, { [name]: "x", ...extra }));
+    const before = ids.map(id => structuredClone(mixed.state(id)));
+    assert.deepEqual(await mixed.batch(untouched), names.map(() => "ineligible"));
+    assert.deepEqual(mixed.logs, ids.map(id => ({ id, kind: "technical", state: "ineligible", reason: "commercial_fields" })));
+    for (const id of ids) {
+      assert.equal(await mixed.manual(id, untouched), "ineligible");
+      assert.equal(mixed.data(id).expiresAt, extra.expiresAt);
+    }
+    assert.deepEqual(ids.map(id => mixed.state(id)), before);
+    assert.deepEqual(mixed.writes, []);
   }
 });
 
@@ -251,4 +273,155 @@ test("historical terminal, held and malformed events receive no automatic expiry
     assert.equal("expiresAt" in job.data(id), false);
   }
   assert.deepEqual(job.writes, []);
+});
+
+test("the job accepts only an explicit commercial switch", () => {
+  const env = {
+    APP_ENV: "dev", APP_BUILD_PROFILE: "review", NODE_ENV: "production",
+    CLOUD_RUN_JOB: "estrada-contact-notifications-dev", CLOUD_RUN_EXECUTION: "test",
+    CLOUD_RUN_TASK_COUNT: "1", CLOUD_RUN_TASK_INDEX: "0", CONTACT_FIRESTORE_PROJECT: "estrada-engineering-dev",
+    CONTACT_NOTIFICATION_ENABLED: "1", CONTACT_RESEND_API_KEY: "re_simulated", CONTACT_NOTIFICATION_BATCH: "1",
+  };
+  for (const [value, expected] of [[undefined, false], ["0", false], ["1", true]]) {
+    assert.equal(jobConfig({ ...env, CONTACT_COMMERCIAL_NOTIFICATION: value }).commercial, expected);
+  }
+  for (const value of ["", "true", "1 ", "2"]) {
+    assert.throws(() => jobConfig({ ...env, CONTACT_COMMERCIAL_NOTIFICATION: value }), /notification_configuration_unavailable/);
+  }
+  assert.throws(() => jobConfig({ ...env, CONTACT_COMMERCIAL_NOTIFICATION: "1", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8280" }), /notification_configuration_unavailable/);
+  assert.ok(conservativeDedupWindowMs < 24 * 60 * minute);
+});
+
+test("with the switch off commercial requests are neither queried, read nor changed", async () => {
+  const job = fixture(), request = job.commercial(), before = structuredClone(job.state(request)), technical = job.add();
+  assert.deepEqual(await job.batch(() => accepted), ["accepted"]);
+  assert.equal(job.state(technical).state, "accepted");
+  assert.deepEqual(job.state(request), before);
+  assert.equal(job.claims.includes(request), false);
+  assert.ok(job.reads.every(({ filters }) => filters.some(([path, , value]) => path === "kind" && value === "contact-notification-technical-v1")));
+});
+
+test("commercial queries filter by kind without environment, and v1 or held requests are ignored", async () => {
+  const job = fixture();
+  const ignored = [job.commercial({ kind: undefined, schemaVersion: 1 }), job.commercial({}, { state: "held" }), job.commercial({ kind: "contact" })];
+  const sent = job.commercial(), technical = job.add();
+  assert.deepEqual(await job.batch(() => accepted, true), ["accepted", "accepted"]);
+  for (const id of [sent, technical]) assert.equal(job.state(id).state, "accepted");
+  for (const id of ignored) assert.equal(job.claims.includes(id), false);
+  const commercial = job.reads.filter(({ filters }) => filters.some(([, , value]) => value === "contact-request-v1"));
+  assert.deepEqual(commercial.map(({ order, limit }) => [order, limit]), [
+    ["notification.leaseUntil", 5], ["notification.retryAt", 5], ["notification.createdAt", 5],
+  ]);
+  assert.ok(commercial.every(({ filters }) => !filters.some(([path]) => path === "environment")));
+});
+
+test("invalid documents are skipped unchanged, logged without values and do not block the queue", async () => {
+  const job = fixture(), old = { createdAt: 1 };
+  const invalid = [
+    [job.commercial({ email: "persona@example.com\r\nBcc: otra@example.com" }, old), "invalid_request"],
+    [job.commercial({ service: "retired" }, old), "invalid_request"],
+    [job.commercial({}, { ...old, unexpected: true }), "invalid_notification"],
+    [job.commercial({ schemaVersion: 3 }, old), "not_authorized"],
+  ];
+  const broken = job.add({ createdAt: -1 }), technical = job.add();
+  const before = invalid.map(([id]) => structuredClone(job.state(id))), valid = job.commercial();
+  const statuses = await job.batch(() => accepted, true);
+  assert.equal(statuses.filter(status => status === "accepted").length, 2);
+  for (const id of [valid, technical]) assert.equal(job.state(id).state, "accepted");
+  assert.deepEqual(invalid.map(([id]) => job.state(id)), before);
+  for (const id of [...invalid.map(([id]) => id), broken]) assert.equal(job.writes.includes(id), false);
+  for (const [id, reason] of invalid) assert.deepEqual(job.logs.find(entry => entry.id === id), { id, kind: "commercial", state: "ineligible", reason });
+  assert.deepEqual(job.logs.find(entry => entry.id === broken), { id: broken, kind: "technical", state: "ineligible", reason: "invalid_notification" });
+});
+
+test("one run claims at most three events", async () => {
+  const job = fixture();
+  const interrupted = { attempts: 1, firstAttemptAt: 9 * minute, payloadHash: "0".repeat(64), ambiguous: false };
+  for (const add of [notification => job.commercial({}, notification), job.add]) {
+    add({ ...interrupted, state: "processing", leaseUntil: 1, token: randomUUID() });
+    add({ ...interrupted, state: "retry", retryAt: 1 });
+    add();
+  }
+  assert.equal((await job.batch(() => accepted, true)).length, 3);
+});
+
+test("a commercial send uses its event ID, changes only the notification and gets no technical expiry", async () => {
+  const job = fixture(), id = job.commercial(), { notification: created, ...root } = structuredClone({ ...job.data(id), lastCommercialInteractionAt: null, expiresAt: null });
+  const expiresAt = job.data(id).expiresAt, sent = [];
+  const send = args => { sent.push([args.eventId, args.body]); return sent.length === 1 ? { kind: "retry", ambiguous: true } : accepted; };
+  assert.deepEqual(await job.batch(send, true), ["retry"]);
+  assert.equal(job.state(id).createdAt, created.createdAt);
+  job.advance(minute);
+  // Commercial management between attempts must not alter the payload.
+  Object.assign(job.data(id), { businessStatus: "active", updatedAt: 11 * minute });
+  assert.deepEqual(await job.batch(send, true), ["accepted"]);
+  assert.equal(sent[0][0], `${id}:contact.v1`);
+  assert.deepEqual(sent[0], sent[1]);
+  const { notification, ...after } = job.data(id);
+  assert.equal(after.expiresAt, expiresAt);
+  assert.deepEqual({ ...after, lastCommercialInteractionAt: null, expiresAt: null }, { ...root, businessStatus: "active", updatedAt: 11 * minute });
+  assert.equal(notification.createdAt, created.createdAt); assert.equal(notification.finishedAt, 11 * minute);
+  assert.ok(job.updated.every(([, fields]) => fields.length === 1 && fields[0] === "notification"));
+});
+
+test("technical rewrites preserve createdAt too", async () => {
+  const job = fixture(), id = job.add({ createdAt: 7 });
+  assert.deepEqual(await job.batch(() => { assert.equal(job.state(id).createdAt, 7); return { kind: "retry", ambiguous: false }; }), ["retry"]);
+  assert.equal(job.state(id).createdAt, 7);
+  job.advance(minute);
+  assert.deepEqual(await job.batch(() => accepted), ["accepted"]);
+  assert.equal(job.state(id).createdAt, 7);
+});
+
+test("spam is suppressed unless an earlier attempt is ambiguous; other statuses are sent", async () => {
+  const none = () => assert.fail("spam reached provider");
+  const fresh = fixture(), queued = fresh.commercial({ businessStatus: "spam" });
+  assert.deepEqual(await fresh.batch(none, true), ["suppressed"]);
+  assert.deepEqual(fresh.state(queued), { attempts: 0, eventId: `${queued}:contact.v1`, state: "suppressed", finishedAt: 10 * minute, reason: "spam", createdAt: 10 * minute });
+  assert.deepEqual(await fresh.batch(none, true), []);
+  for (const [ambiguous, state] of [[false, "suppressed"], [true, "manual_review"]]) {
+    const job = fixture(), id = job.commercial();
+    assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous }), true), ["retry"]);
+    job.advance(minute); job.data(id).businessStatus = "spam";
+    assert.deepEqual(await job.batch(none, true), [state]);
+    assert.equal(job.state(id).attempts, 1); assert.equal(job.state(id).reason, "spam"); assert.equal(job.state(id).finishedAt, 11 * minute);
+  }
+  // An expired lease means that the previous send may have reached the provider.
+  const lost = fixture(), id = lost.commercial({ businessStatus: "spam" }, { state: "processing", attempts: 1, firstAttemptAt: 9 * minute, payloadHash: "0".repeat(64), ambiguous: false, leaseUntil: 10 * minute, token: randomUUID() });
+  assert.deepEqual(await lost.batch(none, true), ["manual_review"]);
+  assert.equal(lost.state(id).ambiguous, true);
+  for (const businessStatus of ["new", "active", "closed"]) {
+    const job = fixture(); job.commercial({ businessStatus });
+    assert.deepEqual(await job.batch(() => accepted, true), ["accepted"]);
+  }
+});
+
+test("a spam classification during the send does not cancel it", async () => {
+  const job = fixture(), id = job.commercial();
+  assert.deepEqual(await job.batch(() => { job.data(id).businessStatus = "spam"; return accepted; }, true), ["accepted"]);
+  assert.equal(job.state(id).providerId, accepted.providerId); assert.equal(job.data(id).businessStatus, "spam");
+});
+
+test("a payload that differs from the first attempt requires review instead of a send", async () => {
+  const job = fixture(), id = job.commercial();
+  assert.deepEqual(await job.batch(() => ({ kind: "retry", ambiguous: false }), true), ["retry"]);
+  job.advance(minute); job.data(id).description = "Otra descripción ficticia y distinta.";
+  assert.deepEqual(await job.batch(() => assert.fail("altered payload sent"), true), ["manual_review"]);
+});
+
+test("logs contain only opaque IDs and enumerated values", async () => {
+  const secret = "detalle-del-proveedor";
+  for (const [respond, state, error] of [
+    [() => ({ kind: "accepted", providerId: secret }), "accepted", undefined],
+    [() => ({ kind: "failed" }), "failed", "provider_rejected"],
+    [() => ({ kind: "review" }), "manual_review", "provider_conflict"],
+    [() => ({ kind: "retry", ambiguous: true }), "retry", "provider_unavailable"],
+    [() => ({ kind: "retry", ambiguous: false }), "retry", "provider_rate_limited"],
+    [() => { throw new Error(secret); }, "retry", "send_interrupted"],
+  ]) {
+    const job = fixture(), id = job.commercial();
+    await job.batch(respond, true);
+    assert.deepEqual(job.logs, [{ id, kind: "commercial", state, ...(error ? { error } : {}) }]);
+    for (const value of [secret, ...Object.values(request)]) assert.ok(!JSON.stringify(job.logs).includes(value));
+  }
 });

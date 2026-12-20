@@ -11,6 +11,7 @@ const inputs = new Map([
   ["containers/contact-notification/package.json", "package.json"],
   ["containers/contact-notification/package-lock.json", "package-lock.json"],
   ["scripts/contact-notification-job.mjs", "contact-notification-job.mjs"],
+  ["scripts/contact-notification-email.mjs", "contact-notification-email.mjs"],
 ]);
 const files = [...inputs].map(([source, target]) => [fs.readFileSync(safeFile(root, source)), target]);
 const context = fs.mkdtempSync(path.join(os.tmpdir(), "estrada-contact-notification-"));

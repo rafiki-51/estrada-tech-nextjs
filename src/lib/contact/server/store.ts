@@ -54,7 +54,7 @@ export async function recordContactAttempt(db: Firestore, origin: string, now = 
   }, { maxAttempts: 5 });
 }
 
-export async function persistContact(db: Firestore, input: ContactValues, source: ContactSource | undefined, privacyVersion: string, key: string, origin: string, hmacKey: string, now = Date.now(), currentVersion: string = PRIVACY_NOTICE.version) {
+export async function persistContact(db: Firestore, input: ContactValues, source: ContactSource | undefined, privacyVersion: string, key: string, origin: string, hmacKey: string, now = Date.now(), currentVersion: string = PRIVACY_NOTICE.version, queueNotification = false) {
   const requestId = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
   const payloadHash = createHmac("sha256", hmacKey).update(JSON.stringify({ version: 1, ...input, source: source ?? null, privacy: privacyVersion })).digest("hex");
   const request = db.collection("contactRequests").doc(requestId);
@@ -82,7 +82,8 @@ export async function persistContact(db: Firestore, input: ContactValues, source
       ...storedLifecycle(createLifecycle(now)),
       privacy: { acceptedAt: now, noticeVersion: privacyVersion, mode: "test" },
       idempotency: { version: 1, payloadHash, validUntil: now + 7 * DAY },
-      notification: { state: "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },
+      // Decided once, at creation: a retry returns above and never changes it.
+      notification: { state: queueNotification ? "queued" : "held", eventId: `${requestId}:contact.v1`, attempts: 0, createdAt: now },
     });
     const recorded = [...times, now];
     tx.set(short, { kind: "new-15m", times: recorded, updatedAt: now, expiresAt: windowExpiry(recorded) });

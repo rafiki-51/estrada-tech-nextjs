@@ -56,8 +56,9 @@ export async function receiveContact(request: Request, app: App, env: NodeJS.Pro
     const normalized = JSON.parse(JSON.stringify(raw), (_, value) => typeof value === "string" ? value.normalize("NFC").replace(/\r\n?/g, "\n") : value);
     const parsed = bodySchema.safeParse(normalized);
     if (!parsed.success) throw new ContactFailure(422, "invalid_fields");
-    const result = await persistContact(db, parsed.data.values, parsed.data.source, parsed.data.privacyVersion, key, origin, config.hmacKey);
-    return response({ reference: result.reference, notification: "held", mode: "test" }, result.duplicate ? 200 : 201);
+    const result = await persistContact(db, parsed.data.values, parsed.data.source, parsed.data.privacyVersion, key, origin, config.hmacKey, undefined, undefined, config.queueNotifications);
+    // The notification state is internal and is never part of the public contract.
+    return response({ reference: result.reference, mode: "test" }, result.duplicate ? 200 : 201);
   } catch (error) {
     if (error instanceof ContactFailure) return response({ error: error.code }, error.status, error.retryAfter);
     // Never return/log SDK errors, payloads, headers, IPs or credentials.

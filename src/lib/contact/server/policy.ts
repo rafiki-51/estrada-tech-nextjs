@@ -8,7 +8,7 @@ export class ContactFailure extends Error {
   }
 }
 
-export type ContactConfig = { mode: "emulator" | "firestore"; projectId: string; origin: string; hmacKey: string; emulatorHost?: string };
+export type ContactConfig = { mode: "emulator" | "firestore"; projectId: string; origin: string; hmacKey: string; queueNotifications: boolean; emulatorHost?: string };
 type App = { appEnv: string; profile: string; origin: string; vercel: boolean };
 export const cloudContactOrigin = "https://estrada-engineering-dev-97813242603.us-east1.run.app";
 const cloudContactOrigins = new Map([
@@ -39,6 +39,14 @@ export function cloudRunClientAddress(headers: Headers): string {
   return `${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`;
 }
 
+// Whether new requests are queued for the notification job or stay held. Evaluated
+// only after the environment gates, so PUBLIC, PRD and Vercel never reach it.
+function commercialNotification(value: string | undefined): boolean {
+  if (value === undefined || value === "0") return false;
+  if (value === "1") return true;
+  throw new ContactFailure(503, "configuration_unavailable");
+}
+
 // No SDK construction, credential discovery or cloud fallback before this gate.
 export function contactConfig(app: App, env: NodeJS.ProcessEnv): ContactConfig {
   if (app.profile !== "review" || app.vercel || env.VERCEL !== undefined || env.VERCEL_ENV !== undefined) throw new ContactFailure(404, "unavailable");
@@ -47,7 +55,7 @@ export function contactConfig(app: App, env: NodeJS.ProcessEnv): ContactConfig {
     if (!host || !/^127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(host) || Number(host.split(":")[1]) > 65535) throw new ContactFailure(503, "emulator_required");
     if (env.CONTACT_FIRESTORE_PROJECT !== "demo-estrada-contact") throw new ContactFailure(503, "emulator_required");
     if (!/^[A-Za-z0-9+/]{43}=$/.test(env.CONTACT_HMAC_KEY ?? "")) throw new ContactFailure(503, "configuration_unavailable");
-    return { mode: "emulator", projectId: "demo-estrada-contact", origin: app.origin, emulatorHost: host, hmacKey: env.CONTACT_HMAC_KEY! };
+    return { mode: "emulator", projectId: "demo-estrada-contact", origin: app.origin, emulatorHost: host, hmacKey: env.CONTACT_HMAC_KEY!, queueNotifications: commercialNotification(env.CONTACT_COMMERCIAL_NOTIFICATION) };
   }
   if (app.appEnv === "dev" && (env.CONTACT_BACKEND ?? "firestore") === "firestore") {
     // The pinned revision opts in by receiving the contact key from Secret Manager.
@@ -63,7 +71,7 @@ export function contactConfig(app: App, env: NodeJS.ProcessEnv): ContactConfig {
         Buffer.from(hmacKey, "base64").toString("base64") !== hmacKey) {
       throw new ContactFailure(503, "configuration_unavailable");
     }
-    return { mode: "firestore", projectId: cloudProject, origin: cloudContactOrigin, hmacKey };
+    return { mode: "firestore", projectId: cloudProject, origin: cloudContactOrigin, hmacKey, queueNotifications: commercialNotification(env.CONTACT_COMMERCIAL_NOTIFICATION) };
   }
   throw new ContactFailure(503, "unavailable");
 }

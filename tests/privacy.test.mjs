@@ -76,7 +76,7 @@ test("REVIEW renders the complete, non-indexable draft and its footer link", asy
     const anchors = [...html.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
     assert.equal(anchors.length, 12);
     for (const anchor of anchors) assert.ok(ids.includes(anchor), anchor);
-    for (const text of ["Borrador no vigente", "Versión 1.1 — Borrador", "Sin fecha de entrada en vigor", "review-v3", "la eliminación automática no está activada", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
+    for (const text of ["Borrador no vigente", "Versión 1.2 — Borrador", "Sin fecha de entrada en vigor", "review-v4", "la eliminación automática no está activada", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
     assert.ok(footer(load).includes('href="/privacy"'));
   }
 });
@@ -118,6 +118,7 @@ test("the form is available exactly where its policy is", async () => {
 const fingerprints = {
   "review-v2": "5271edf636fdef8b32bef598e47451161d0abe89673a356a051881561f2c51e8",
   "review-v3": "7195fb4a415111a0566f2c6a3e4048180379c303814b0230b5f75c6471e2fc78",
+  "review-v4": "dc4d51750d2bd05f93c3ad22aa43cf8628724538f5bfdd91a51e6f7e09995a90",
 };
 const fingerprint = (notice, policy) => createHash("sha256").update(JSON.stringify({ notice, policy })).digest("hex");
 test("notice and policy text match the fingerprint recorded for their version", async () => {
@@ -129,10 +130,20 @@ test("notice and policy text match the fingerprint recorded for their version", 
   assert.equal(fingerprint(PRIVACY_NOTICE, policy), fingerprints[PRIVACY_NOTICE.version], "El texto cambió: actualizá la versión y registrá su huella");
 });
 
+test("the policy describes the commercial notice without asserting unverified provider retention", () => {
+  const { privacyPolicy } = sourceLoader(resolveConfig(localReview))("src/content/privacy.ts");
+  const section = id => JSON.stringify(privacyPolicy.sections.find(item => item.id === id));
+  for (const text of ["nombre, empresa, correo electrónico, servicio de interés y descripción", "transita por Resend y se almacena en Zoho Mail", "pendiente de verificación antes de utilizar datos reales"]) assert.ok(section("proveedores").includes(text), text);
+  for (const text of ["contraseñas", "credenciales", "información confidencial"]) assert.ok(section("informacion").includes(text), text);
+  assert.ok(section("retencion").includes("los datos de la notificación comercial forman parte de la solicitud"));
+  assert.ok(section("retencion").includes("no se elimina automáticamente con la solicitud: se elimina manualmente"));
+  assert.ok(!JSON.stringify(privacyPolicy).includes("no generan correos"));
+});
+
 test("every superseded version keeps an unaltered archive of its notice and policy", () => {
   const current = sourceLoader(resolveConfig(localReview))("src/lib/contact/schema.ts").PRIVACY_NOTICE.version;
   const superseded = Object.keys(fingerprints).filter(version => version !== current);
-  assert.ok(superseded.includes("review-v2"));
+  for (const version of ["review-v2", "review-v3"]) assert.ok(superseded.includes(version), version);
   for (const version of superseded) {
     const { notice, policy } = JSON.parse(fs.readFileSync(`docs/privacy-history/${version}.json`, "utf8"));
     assert.equal(notice.version, version);

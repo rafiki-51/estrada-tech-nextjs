@@ -59,7 +59,7 @@ test("cloud rejects mismatched origins, unexpected hosts and cross-site requests
 });
 
 test("the pinned Cloud Run DEV/REVIEW service opts in with CONTACT_HMAC_KEY", () => {
-  assert.deepEqual(config, { mode: "firestore", projectId: "estrada-engineering-dev", origin: cloudContactOrigin, hmacKey });
+  assert.deepEqual(config, { mode: "firestore", projectId: "estrada-engineering-dev", origin: cloudContactOrigin, hmacKey, queueNotifications: false });
   assert.deepEqual(contactConfig(app, { ...env, CONTACT_BACKEND: "firestore", CONTACT_FIRESTORE_PROJECT: config.projectId }), config);
 });
 
@@ -82,6 +82,22 @@ test("cloud configuration rejects invalid scope, keys, and credential overrides 
     { GCE_METADATA_HOST: "other" }, { GCE_METADATA_IP: "other" },
   ]) {
     assert.throws(() => contactConfig(app, { ...env, ...override }), /unavailable/);
+  }
+});
+
+test("only an exact 1 queues commercial notifications, and only in LOCAL with emulator or DEV/REVIEW", () => {
+  const local = { ...app, appEnv: "local", origin: "http://127.0.0.1:3184" };
+  const localEnv = { CONTACT_BACKEND: "emulator", CONTACT_FIRESTORE_PROJECT: "demo-estrada-contact", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8280", CONTACT_HMAC_KEY: hmacKey };
+  for (const [scope, values] of [[app, env], [local, localEnv]]) {
+    for (const [value, expected] of [[undefined, false], ["0", false], ["1", true]]) {
+      assert.equal(contactConfig(scope, { ...values, CONTACT_COMMERCIAL_NOTIFICATION: value }).queueNotifications, expected);
+    }
+    for (const value of ["", " 1", "1\n", "01", "true", "yes", "2"]) {
+      assert.throws(() => contactConfig(scope, { ...values, CONTACT_COMMERCIAL_NOTIFICATION: value }), /configuration_unavailable/, JSON.stringify(value));
+    }
+    const enabled = { ...values, CONTACT_COMMERCIAL_NOTIFICATION: "1" };
+    for (const override of [{ profile: "public" }, { appEnv: "prd" }, { vercel: true }]) assert.throws(() => contactConfig({ ...scope, ...override }, enabled), /unavailable/);
+    assert.throws(() => contactConfig(scope, { ...enabled, VERCEL: "1" }), /unavailable/);
   }
 });
 

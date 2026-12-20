@@ -138,7 +138,7 @@ test("SSR review has no native submission mechanism, even before hydration or wi
 test("consent notice shows its version and a safe policy link outside the checkbox label", () => {
   const { ContactForm } = load("src/components/contact/ContactForm.tsx");
   const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} }));
-  assert.equal(PRIVACY_NOTICE.version, "review-v3");
+  assert.equal(PRIVACY_NOTICE.version, "review-v4");
   for (const text of Object.values(PRIVACY_NOTICE)) assert.ok(html.includes(text), text);
   const link = /<a\b[^>]*href="\/privacy"[^>]*>([^<]*)<\/a>/.exec(html.replaceAll("<!-- -->", ""));
   assert.ok(link[0].includes('target="_blank"') && link[0].includes('rel="noopener noreferrer"'));
@@ -149,7 +149,7 @@ test("consent notice shows its version and a safe policy link outside the checkb
 });
 
 test("privacy version format is bounded but recognizes earlier review versions", () => {
-  for (const version of ["review-v1", "review-v2", "review-v3"]) assert.ok(privacyVersionSchema.safeParse(version).success);
+  for (const version of ["review-v1", "review-v2", "review-v3", "review-v4"]) assert.ok(privacyVersionSchema.safeParse(version).success);
   for (const version of [undefined, null, 2, "", "review-v0", "review-v2\n", " review-v2", "review-v99999", "commercial-v1", "REVIEW-V2", ["review-v2"]]) {
     assert.equal(privacyVersionSchema.safeParse(version).success, false, String(version));
   }
@@ -233,8 +233,34 @@ async function submitWith(status, body) {
 test("the form submits the version it displayed, never a server-provided one, mode or date", async () => {
   const { requests } = await submitWith(409, { error: "idempotency_conflict" });
   const body = JSON.parse(requests[0].body);
-  assert.equal(body.privacyVersion, "review-v3");
+  assert.equal(body.privacyVersion, "review-v4");
   assert.deepEqual(Object.keys(body).sort(), ["privacyVersion", "values"]);
+});
+
+test("the form confirms only a valid reference and does not depend on internal notification states", async () => {
+  const reference = "a".repeat(64);
+  for (const status of [200, 201]) for (const extra of [{}, { notification: "queued" }]) {
+    const { message, tree } = await submitWith(status, { reference, mode: "test", ...extra });
+    assert.ok(message.includes(`Prueba almacenada. Referencia: ${reference}`));
+    assert.ok(!/correo/i.test(message));
+    assert.equal(elements(tree, element => element.type === "button")[0].props.disabled, true);
+  }
+  for (const body of [{}, { reference: "a".repeat(63) }, { reference: "persona@example.com" }, { reference: null, notification: "held" }]) {
+    const { harness, requests, message } = await submitWith(201, body);
+    assert.ok(message.includes("No se confirmó el almacenamiento"));
+    await elements(harness.render(), element => element.type === "button")[0].props.onClick();
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].headers["Idempotency-Key"], requests[1].headers["Idempotency-Key"]);
+  }
+});
+
+test("the description field shows and announces the confidentiality warning", () => {
+  const { ContactForm } = load("src/components/contact/ContactForm.tsx");
+  const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} }));
+  const warning = /<p id="contact-confidentiality"[^>]*>([^<]*)<\/p>/.exec(html)?.[1] ?? "";
+  for (const text of ["contraseñas", "credenciales", "información confidencial"]) assert.ok(warning.includes(text), text);
+  const field = /<textarea\b[^>]*>/.exec(html)[0];
+  assert.match(field, /aria-describedby="[^"]*\bcontact-confidentiality\b/);
 });
 
 test("an outdated version clears consent, keeps the text and never resends", async () => {

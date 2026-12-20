@@ -220,11 +220,30 @@ test("real handler validates server-side, bounds body, charges invalid attempts 
   const key = randomUUID();
   const first = await handler.receiveContact(req({ values: valid, privacyVersion }, key), app, env);
   assert.equal(first.status, 201); assert.equal(first.headers.get("cache-control"), "no-store");
-  const receipt = await first.json(); assert.equal(receipt.notification, "held"); assert.equal(receipt.email, undefined);
+  const receipt = await first.json(); assert.deepEqual(receipt, { reference: receipt.reference, mode: "test" });
+  assert.equal((await db.doc(`contactRequests/${receipt.reference}`).get()).get("notification.state"), "held");
   assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }, key), app, env)).status, 200);
   const origin = policy.trustedContactOrigin(req({}), cfg);
   // Origin rejection occurs before Firestore admission: only seven are eligible.
   assert.equal((await db.doc(`contactLimits/attempts-v1-${origin}`).get()).data().times.length, 7);
+});
+
+test("enabling commercial notifications queues new requests only and keeps the public response identical", async () => {
+  const enabled = { ...env, CONTACT_COMMERCIAL_NOTIFICATION: "1" }, seen = [];
+  for (const [first, second, state] of [[enabled, env, "queued"], [env, enabled, "held"]]) {
+    const body = { values: { ...valid, company: state }, privacyVersion }, key = randomUUID();
+    const created = await handler.receiveContact(req(body, key), app, first);
+    assert.equal(created.status, 201);
+    const receipt = await created.json(), ref = db.doc(`contactRequests/${receipt.reference}`), stored = (await ref.get()).data();
+    assert.deepEqual(stored.notification, { state, eventId: `${receipt.reference}:contact.v1`, attempts: 0, createdAt: stored.createdAt });
+    const repeated = await handler.receiveContact(req(body, key), app, second);
+    assert.equal(repeated.status, 200); assert.deepEqual(await repeated.json(), receipt);
+    assert.deepEqual((await ref.get()).data(), stored);
+    seen.push(Object.keys(receipt));
+  }
+  assert.deepEqual(seen[0], seen[1]);
+  assert.equal((await handler.contactStatus(app, { ...env, CONTACT_COMMERCIAL_NOTIFICATION: "true" })).status, 503);
+  assert.equal((await handler.receiveContact(req({ values: valid, privacyVersion }), app, { ...env, CONTACT_COMMERCIAL_NOTIFICATION: "true" })).status, 503);
 });
 
 test("outdated versions create nothing and spend no new-request quota; stored ones survive retries", async () => {
@@ -248,7 +267,7 @@ test("outdated versions create nothing and spend no new-request quota; stored on
   assert.equal((await db.doc(`contactLimits/new-15m-v1-${origin}`).get()).data().times.length, 1);
 });
 
-for (const version of ["review-v1", "review-v2"]) test(`a historical ${version} record is recognized through its original hash and never rewritten`, async () => {
+for (const version of ["review-v1", "review-v2", "review-v3"]) test(`a historical ${version} record is recognized through its original hash and never rewritten`, async () => {
   const origin = randomUUID(), key = randomUUID(), now = Date.now();
   const id = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
   // Formula used before versions were submitted by the form; do not derive it from the store.
@@ -270,12 +289,12 @@ test("handler rejects missing, malformed or outdated versions and client-control
     { values: { ...valid, mode: "commercial" }, privacyVersion },
   ];
   for (const body of bodies) assert.equal((await handler.receiveContact(req(body), app, env)).status, 422, JSON.stringify(Object.keys(body)));
-  for (const version of ["review-v1", "review-v2"]) {
+  for (const version of ["review-v1", "review-v2", "review-v3"]) {
     const outdated = await handler.receiveContact(req({ values: valid, privacyVersion: version }), app, env);
     assert.equal(outdated.status, 409);
     assert.deepEqual(await outdated.json(), { error: "privacy_version_outdated" });
   }
-  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 2);
+  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 3);
 });
 
 test("hydrated form stores through its real handler, blocks double click and retries with the same key", async () => {

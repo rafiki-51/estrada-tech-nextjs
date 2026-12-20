@@ -85,6 +85,17 @@ test("a new request stores the v2 lifecycle from one instant with native timesta
   assert.equal(item.data(), stored); assert.deepEqual(Object.keys(item.data()), before); assert.equal(item.db.writes.length, writes);
 });
 
+test("a request is queued only on demand and a retry never changes its notification", async () => {
+  for (const [created, retried, state] of [[true, false, "queued"], [false, true, "held"], [undefined, true, "held"]]) {
+    const db = fakeDb(), key = randomUUID();
+    const save = (time, queue) => store.persistContact(db, valid, "home", PRIVACY_NOTICE.version, key, "origin", "key", time, undefined, queue);
+    const { reference } = await save(T0, created), path = `contactRequests/${reference}`, stored = structuredClone(db.documents.get(path).notification);
+    assert.deepEqual(stored, { state, eventId: `${reference}:contact.v1`, attempts: 0, createdAt: T0 });
+    assert.equal((await save(T0 + DAY, retried)).duplicate, true);
+    assert.deepEqual(db.documents.get(path).notification, stored); assert.equal(db.writes.length, 1);
+  }
+});
+
 test("the stored representation round-trips and rejects foreign or rounded instants", async () => {
   const data = (await received()).data();
   assert.deepEqual(codec.storedLifecycle(codec.readLifecycle(data, T0)), Object.fromEntries(codec.LIFECYCLE_FIELDS.map(key => [key, data[key]])));

@@ -32,13 +32,14 @@ const sections: readonly PrivacySection[] = [
       { kind: "text", text: "Al registrar una solicitud, el sistema también genera o conserva:" },
       { kind: "list", items: [
         "Origen de la solicitud dentro del sitio, cuando está disponible: inicio, servicios o portafolio.",
-        "Referencia, fechas y estados de la solicitud y de su notificación.",
+        "Referencia, fechas y estados de la solicitud.",
+        "Datos de su notificación interna: estado, fechas, intentos e identificadores técnicos. Se conservan con la solicitud.",
         "Constancia del consentimiento, con su fecha y la versión del aviso.",
         "Historial de gestión de la solicitud: operaciones realizadas, sus fechas, quién las realizó y motivos codificados.",
         "Identificadores técnicos seudonimizados para prevenir abusos y duplicados. El identificador para prevenir abusos se deriva de la dirección IP mediante una función criptográfica con clave.",
       ] },
       { kind: "text", text: "Cuando nos escribís por correo u otro canal comercial, recibimos los datos de contacto y el contenido que decidás incluir." },
-      { kind: "text", text: "No solicitamos datos sensibles, información financiera, credenciales ni documentos de identificación. Te pedimos no incluirlos en tus mensajes." },
+      { kind: "text", text: "No solicitamos datos sensibles, información financiera, contraseñas, credenciales, información confidencial ni documentos de identificación. Te pedimos no incluirlos en el formulario ni en tus mensajes: la descripción puede formar parte de un aviso interno por correo." },
     ],
   },
   {
@@ -64,7 +65,9 @@ const sections: readonly PrivacySection[] = [
       { kind: "text", text: "Para operar el sitio y sus comunicaciones se contemplan estos proveedores:" },
       { kind: "list", items: ["Google Cloud: infraestructura y almacenamiento.", "Resend: envío de notificaciones.", "Zoho Mail: comunicaciones corporativas por correo electrónico."] },
       { kind: "text", text: "Estos proveedores podrían procesar información fuera de Costa Rica. La revisión jurídica de esas transferencias internacionales está pendiente." },
-      { kind: "current", text: "Las notificaciones mediante Resend se limitan a mensajes técnicos de prueba, sin datos de quienes consultan. Las solicitudes del formulario no generan correos." },
+      { kind: "text", text: "Cuando los avisos internos están habilitados, una solicitud del formulario genera un correo dirigido a Estrada Engineering con los datos de la solicitud: nombre, empresa, correo electrónico, servicio de interés y descripción. Ese correo transita por Resend y se almacena en Zoho Mail." },
+      { kind: "current", text: "En los ambientes de revisión, esos avisos solo deben contener datos ficticios. Los mensajes técnicos de prueba no contienen datos personales de quienes consultan." },
+      { kind: "current", text: "La conservación de los avisos en Resend y en Zoho Mail está pendiente de verificación antes de utilizar datos reales." },
     ],
   },
   {
@@ -101,10 +104,11 @@ const sections: readonly PrivacySection[] = [
       ] },
       { kind: "text", text: "Los plazos previstos para los registros técnicos son:" },
       { kind: "list", items: [
-        "Notificaciones finalizadas: treinta días desde su finalización. Las que sigan pendientes o requieran revisión se conservan hasta resolverse.",
+        "Notificaciones técnicas de prueba finalizadas: treinta días desde su finalización. Las que sigan pendientes o requieran revisión se conservan hasta resolverse.",
         "Registros temporales para limitar solicitudes: veinticuatro horas desde el cierre de la ventana de control, que es de quince minutos o de un día UTC.",
       ] },
-      { kind: "text", text: "La constancia del consentimiento y el historial de gestión forman parte de la solicitud: se conservan y se eliminan junto con ella." },
+      { kind: "text", text: "La constancia del consentimiento, el historial de gestión y los datos de la notificación comercial forman parte de la solicitud: siguen su plazo de retención y se eliminan junto con ella." },
+      { kind: "text", text: "La copia del aviso interno almacenada en Zoho Mail no se elimina automáticamente con la solicitud: se elimina manualmente." },
       { kind: "planned", text: "Los registros vencidos del formulario y de los sistemas técnicos se eliminarán mediante un proceso automático. La eliminación no será inmediata: podrá completarse algún tiempo después del vencimiento." },
       { kind: "current", text: "El sistema de revisión ya calcula las fechas de vencimiento de los registros nuevos, pero la eliminación automática no está activada y ningún registro se elimina por este medio. El tratamiento de los registros anteriores sin fecha de vencimiento está pendiente de definición." },
     ],
@@ -131,7 +135,7 @@ const sections: readonly PrivacySection[] = [
     id: "modificaciones", title: "Modificaciones",
     blocks: [
       { kind: "text", text: "Cada versión de esta política tendrá un número y, una vez aprobada, una fecha de entrada en vigor. Cuando un cambio lo requiera, solicitaremos nuevamente tu consentimiento." },
-      { kind: "current", text: "Este documento es la versión 1.1 — Borrador y no tiene fecha de entrada en vigor." },
+      { kind: "current", text: "Este documento es la versión 1.2 — Borrador y no tiene fecha de entrada en vigor." },
     ],
   },
   {
@@ -144,7 +148,7 @@ const sections: readonly PrivacySection[] = [
 ];
 
 export const privacyPolicy = {
-  version: "Versión 1.1 — Borrador",
+  version: "Versión 1.2 — Borrador",
   noticeVersion: PRIVACY_NOTICE.version,
   email: "privacy@estradatechsolutions.com",
   intro: "Cómo prevé Estrada Engineering recopilar, utilizar y proteger la información personal de quienes se comunican con nosotros.",

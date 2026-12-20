@@ -69,8 +69,8 @@ export function ContactForm({ context }: { context: ContactContext }) {
         });
         if (response.status === 200 || response.status === 201) {
           const receipt = await response.json();
-          if (!/^[a-f0-9]{64}$/.test(receipt.reference) || receipt.notification !== "held") throw new Error("Invalid receipt");
-          setDelivery(`Prueba almacenada. Referencia: ${receipt.reference}. No se enviaron correos.`);
+          if (!/^[a-f0-9]{64}$/.test(receipt.reference)) throw new Error("Invalid receipt");
+          setDelivery(`Prueba almacenada. Referencia: ${receipt.reference}.`);
           setState("stored");
         } else if (response.status === 409 && (await response.json()).error === "privacy_version_outdated") {
           // Never resend or adopt the new version here: it was not shown to this person.
@@ -95,7 +95,7 @@ export function ContactForm({ context }: { context: ContactContext }) {
 
   return <section className={styles.formPanel} role="form" aria-labelledby="contact-form-title" aria-describedby="contact-review-notice">
     <p className="eyebrow">AMBIENTE DE REVISIÓN</p><h2 id="contact-form-title">Contanos qué necesitás resolver.</h2>
-    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en un ambiente de pruebas. Las notificaciones permanecen retenidas y no se envían correos." : "Formulario en revisión. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
+    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en un ambiente de pruebas. Pueden generar un aviso interno por correo." : "Formulario en revisión. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
     {context.source && <p className={styles.note}>Origen de navegación: {sourceLabels[context.source]}.</p>}
     <p className={styles.note}>Los campos marcados con * son obligatorios para validar esta revisión.</p>
     <div ref={summary} tabIndex={-1} className={styles.errorSummary} hidden={state !== "invalid"}>
@@ -134,7 +134,7 @@ export function ContactForm({ context }: { context: ContactContext }) {
       </div>
     </fieldset>
     <button type="button" onClick={validate} disabled={state === "sending" || state === "stored"} className="button button-primary">{state === "sending" ? "Guardando prueba…" : receiving ? "Guardar consulta de prueba" : "Validar campos"}</button>
-    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para esta revisión. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas habilitada; sin envío de correos." : "Validación en el navegador únicamente. No se envían solicitudes.")}</p>
+    <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para esta revisión. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas habilitada." : "Validación en el navegador únicamente. No se envían solicitudes.")}</p>
     <noscript><p>La validación requiere JavaScript. Los campos no envían datos. Para contactar, utilizá los canales directos.</p></noscript>
   </section>;
 }
