@@ -17,7 +17,8 @@ export function contactFirestore(config: ContactConfig): Firestore {
   if (!client) {
     if (config.mode === "emulator") {
       const endpoint = emulatorEndpoint(config.emulatorHost ?? "");
-      client = new Firestore({ projectId: config.projectId, databaseId: "(default)", host: endpoint.host, port: endpoint.port, ssl: false });
+      // FIRESTORE_PREFER_REST would otherwise select a transport that looks up ADC.
+      client = new Firestore({ projectId: config.projectId, databaseId: "(default)", host: endpoint.host, port: endpoint.port, ssl: false, preferRest: false });
     } else {
       // Use ADC from the Cloud Run runtime service account.
       client = new Firestore({ projectId: config.projectId, databaseId: "(default)" });

@@ -140,8 +140,9 @@ async function connect() {
     socket.once("connect", () => { socket.destroy(); resolve(); });
   });
   const { Firestore } = nativeRequire("@google-cloud/firestore");
-  // ssl: false uses insecure channel credentials, so ADC is never consulted.
-  return new Firestore({ projectId, databaseId: "(default)", ...emulator, ssl: false });
+  // Insecure gRPC credentials never consult ADC. The REST transport would, so it is
+  // disabled explicitly: that setting takes precedence over FIRESTORE_PREFER_REST.
+  return new Firestore({ projectId, databaseId: "(default)", ...emulator, ssl: false, preferRest: false });
 }
 
 const dates = new Set(["createdAt", "updatedAt", "lastCommercialInteractionAt", "closedAt", "spamClassifiedAt", "expiresAt", "retentionGraceUntil", "appliedAt", "reviewAt", "performedAt"]);

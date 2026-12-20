@@ -141,3 +141,15 @@ test("every superseded version keeps an unaltered archive of its notice and poli
   // Historical evidence is never part of an application image.
   for (const profile of ["public", "review"]) assert.ok(!allowedFiles(profile).some(file => file.startsWith("docs/")));
 });
+
+test("TTL stays disabled by default while the policy states that automatic deletion is inactive", () => {
+  const { privacyPolicy } = sourceLoader(resolveConfig(localReview))("src/content/privacy.ts");
+  assert.ok(JSON.stringify(privacyPolicy).includes("la eliminación automática no está activada"));
+  const terraform = fs.readFileSync("infra/bootstrap/dev/firestore-ttl.tf", "utf8");
+  for (const name of ["contact_limits", "contact_requests"]) {
+    const variable = terraform.split(`variable "firestore_${name}_ttl_enabled" {`)[1]?.split(/^}/m)[0];
+    assert.match(variable ?? "", /^\s*default\s*=\s*false\s*$/m, name);
+    const resource = terraform.split(`resource "google_firestore_field" "${name}_ttl" {`)[1]?.split(/^}/m)[0];
+    assert.match(resource ?? "", new RegExp(`^\\s*count\\s*=\\s*var\\.firestore_${name}_ttl_enabled \\? 1 : 0\\s*$`, "m"), name);
+  }
+});
