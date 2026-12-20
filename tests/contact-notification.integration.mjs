@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { Firestore } from "@google-cloud/firestore";
+import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { jobConfig, processContactNotification, resendSender } from "../scripts/contact-notification-job.mjs";
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
@@ -132,4 +132,39 @@ test("the Resend adapter classifies simulated responses without a network reques
   assert.deepEqual(await send(Response.json({ name: "concurrent_idempotent_requests" }, { status: 409 })), { kind: "retry", ambiguous: true });
   assert.deepEqual(await send(Response.json({ name: "invalid_idempotent_request" }, { status: 409 })), { kind: "review" });
   assert.deepEqual(await send(new Response(null, { status: 403 })), { kind: "failed" });
+});
+
+test("terminal events store a native expiry once; pending and commercial documents do not", async () => {
+  const item = await fixture();
+  const data = async ref => (await ref.get()).data();
+  assert.equal(await item.run(async () => {
+    assert.equal((await data(item.ref)).expiresAt, null);
+    return { kind: "retry", ambiguous: false };
+  }), "retry");
+  assert.equal((await data(item.ref)).expiresAt, null);
+  item.advance(minute);
+  assert.equal(await item.run(() => ({ kind: "accepted", providerId: "simulated-id" })), "accepted");
+  const stored = await data(item.ref);
+  assert.ok(stored.expiresAt instanceof Timestamp);
+  assert.equal(stored.expiresAt.toMillis(), stored.notification.finishedAt + 30 * 24 * 60 * minute);
+  item.advance(60 * minute);
+  assert.equal(await item.run(() => assert.fail("terminal event resent")), "ineligible");
+  assert.deepEqual(await data(item.ref), stored);
+
+  const expiresAt = Timestamp.fromMillis(Date.now());
+  const commercial = await fixture({}, { kind: "contact-request-v1", schemaVersion: 2, expiresAt });
+  const before = await data(commercial.ref);
+  assert.equal(await commercial.run(() => assert.fail("commercial document processed")), "ineligible");
+  assert.deepEqual(await data(commercial.ref), before);
+});
+
+test("concurrent jobs finish an event once with a single expiry", async () => {
+  const item = await fixture();
+  let sent = 0;
+  const send = () => { sent++; return { kind: "failed" }; };
+  const results = await Promise.all([item.run(send), item.run(send), item.run(send)]);
+  assert.equal(sent, 1);
+  assert.equal(results.filter(state => state === "failed").length, 1);
+  const { notification, expiresAt } = (await item.ref.get()).data();
+  assert.equal(expiresAt.toMillis(), notification.finishedAt + 30 * 24 * 60 * minute);
 });

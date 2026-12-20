@@ -35,11 +35,11 @@ function fakeDb() {
   }
   function query(filters, mask, size) {
     return {
-      where: (path, op, value) => { assert.equal(op, "=="); return query([...filters, [path, value]], mask, size); },
+      where: (path, op, value) => { assert.ok(op === "==" || op === "in"); return query([...filters, [path, op === "in" ? value : [value]]], mask, size); },
       select: (...fields) => { masks.push(fields); return query(filters, fields, size); },
       limit: count => query(filters, mask, count),
       async get() {
-        const paths = [...documents].filter(([path, data]) => path.startsWith("contactRequests/") && filters.every(([key, value]) => pick(data, key) === value)).map(([path]) => path);
+        const paths = [...documents].filter(([path, data]) => path.startsWith("contactRequests/") && filters.every(([key, value]) => value.includes(pick(data, key)))).map(([path]) => path);
         return { readTime: Timestamp.fromMillis(now), docs: paths.slice(0, size).map(path => snapshot(path, mask)) };
       },
     };
@@ -216,6 +216,18 @@ test("lists filter by status and due review, report inconsistencies and exclude 
   for (let i = 0; i <= admin.LIST_LIMIT; i++) db.documents.set(`contactRequests/extra-${i}`, { ...fresh.data(), reference: `extra-${i}` });
   const full = await admin.listRequests(db, { status: "new" });
   assert.equal(full.truncated, true); assert.ok(full.requests.length <= admin.LIST_LIMIT);
+});
+
+test("expiring requests with a pending notification are reported without changing them", async () => {
+  const db = fakeDb(), due = await received(db), sent = await received(db), active = await received(db);
+  db.documents.set(`contactRequests/${sent.reference}`, { ...sent.data(), notification: { ...sent.data().notification, state: "accepted" } });
+  db.at(T0 + DAY);
+  await active.perform(contact(T0 + DAY), 0);
+  const stored = due.data(), notice = stored.expiresAt.toMillis() - 30 * DAY;
+  const list = async time => (await admin.listRequests(db.at(time), { review: "notification" })).requests.map(r => r.reference);
+  assert.deepEqual(await list(notice - 1), []);
+  for (const time of [notice, notice + 400 * DAY]) assert.deepEqual(await list(time), [due.reference]);
+  assert.equal(due.data(), stored);
 });
 
 const reference = "a".repeat(64);

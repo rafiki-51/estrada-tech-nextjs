@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { Timestamp } from "@google-cloud/firestore";
 import {
   jobConfig,
   processContactNotification,
@@ -70,6 +71,7 @@ function fixture() {
       return id;
     },
     state: id => documents.get(id).notification,
+    data: id => documents.get(id),
     advance: duration => { now += duration; elapsed += duration; },
     beforeRead: callback => { beforeRead = callback; },
     manual: (eventId, send) => processContactNotification({ db, eventId, clock, send }),
@@ -173,5 +175,80 @@ test("batch checks remaining time again after the transaction read", async () =>
   job.add();
   job.beforeRead(() => job.advance(45_000));
   assert.deepEqual(await job.batch(() => assert.fail("budget exhausted")), ["budget_exhausted"]);
+  assert.deepEqual(job.writes, []);
+});
+
+const retention = 30 * 24 * 60 * minute;
+const expiry = data => { assert.ok(data.expiresAt instanceof Timestamp); return data.expiresAt.toMillis(); };
+
+test("accepted and failed events expire exactly 30 days after finishing and are never extended", async () => {
+  for (const [result, state] of [[accepted, "accepted"], [{ kind: "failed" }, "failed"]]) {
+    const job = fixture(), id = job.add();
+    assert.equal(await job.manual(id, () => { job.advance(1234); return result; }), state);
+    const stored = structuredClone(job.state(id)), expected = expiry(job.data(id)), writes = job.writes.length;
+    assert.equal(stored.finishedAt, 10 * minute + 1234);
+    assert.equal(expected, stored.finishedAt + retention);
+    for (const delay of [minute, retention]) {
+      job.advance(delay);
+      const send = () => assert.fail("terminal event resent");
+      assert.equal(await job.manual(id, send), "ineligible");
+      assert.deepEqual(await job.batch(send), []);
+    }
+    assert.deepEqual(job.state(id), stored);
+    assert.equal(expiry(job.data(id)), expected);
+    assert.equal(job.writes.length, writes);
+  }
+});
+
+test("an event that exhausts its window without ambiguity fails with an expiry", async () => {
+  const job = fixture(), id = job.add();
+  assert.equal(await job.manual(id, () => ({ kind: "retry", ambiguous: false })), "retry");
+  job.advance(60 * minute);
+  assert.equal(await job.manual(id, () => assert.fail("expired event sent")), "failed");
+  assert.equal(expiry(job.data(id)), 70 * minute + retention);
+});
+
+test("pending states never keep an expiry, even one left by an earlier terminal state", async () => {
+  const job = fixture(), stale = { expiresAt: Timestamp.fromMillis(1) };
+  const retry = job.add({}, stale), review = job.add({}, stale);
+  assert.equal(await job.manual(retry, () => {
+    assert.equal(job.state(retry).state, "processing");
+    assert.equal(job.data(retry).expiresAt, null);
+    return { kind: "retry", ambiguous: false };
+  }), "retry");
+  assert.equal(job.data(retry).expiresAt, null);
+  assert.equal(await job.manual(review, () => ({ kind: "review" })), "manual_review");
+  assert.equal(job.data(review).expiresAt, null);
+  const mismatch = job.add({ ...job.state(retry), payloadHash: "0".repeat(64) }, stale);
+  assert.equal(await job.manual(mismatch, () => assert.fail("altered payload sent")), "manual_review");
+  assert.equal(job.data(mismatch).expiresAt, null);
+});
+
+test("a technical expiry never reaches documents with commercial data", async () => {
+  const commercial = Timestamp.fromMillis(99 * retention);
+  const job = fixture(), untouched = () => assert.fail("ineligible event reached provider");
+  for (const fields of [{ kind: "contact-request-v1", schemaVersion: 2 }, { kind: undefined, schemaVersion: 1 }]) {
+    const id = job.add({}, { ...fields, expiresAt: commercial }), before = structuredClone(job.state(id));
+    assert.equal(await job.manual(id, untouched), "ineligible");
+    assert.equal(job.data(id).expiresAt, commercial); assert.deepEqual(job.state(id), before);
+  }
+  assert.deepEqual(job.writes, []);
+  // Contradictory documents keep their previous processing but not a deletion date.
+  for (const name of ["schemaVersion", "businessStatus", "reference", "privacy", "idempotency"]) {
+    const kept = job.add({}, { [name]: "x", expiresAt: commercial }), none = job.add({}, { [name]: "x" });
+    for (const id of [kept, none]) assert.equal(await job.manual(id, () => accepted), "accepted");
+    assert.equal(job.data(kept).expiresAt, commercial);
+    assert.equal("expiresAt" in job.data(none), false);
+  }
+});
+
+test("historical terminal, held and malformed events receive no automatic expiry", async () => {
+  const job = fixture(), send = () => assert.fail("ineligible event reached provider");
+  const ids = [{ state: "accepted", finishedAt: 1 }, { state: "failed", finishedAt: 1 }, { state: "manual_review" }, { state: "held" }, { state: "other" }, { attempts: 9 }]
+    .map(notification => job.add(notification));
+  for (const id of ids) {
+    assert.equal(await job.manual(id, send), "ineligible");
+    assert.equal("expiresAt" in job.data(id), false);
+  }
   assert.deepEqual(job.writes, []);
 });

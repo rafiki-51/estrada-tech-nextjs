@@ -22,7 +22,8 @@ Uso: node scripts/contact-admin.mjs <comando> [opciones]
 Consultas
   show           --reference <ref>
   list           --status new|active|closed|spam
-  pending        --review commercial|legal
+  pending        --review commercial|legal|notification
+                 notification: vencen en 30 días o menos con su notificación pendiente
 
 Operaciones (todas requieren --reference <ref> y --expected-revision <n>)
   interact       --type <tipo> --occurred-at <fecha>

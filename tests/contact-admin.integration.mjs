@@ -99,6 +99,10 @@ test("pending reviews are listed through real queries without changing documents
   const legal = (await admin.listRequests(db, { review: "legal" })).requests.map(r => r.reference);
   assert.ok(!legal.includes(recent.reference));
   assert.deepEqual(await due.data(), before);
+  const expired = await received(400 * DAY);
+  const expiring = (await admin.listRequests(db, { review: "notification" })).requests.map(r => r.reference);
+  assert.ok(expiring.includes(expired.reference));
+  for (const other of [due, recent]) assert.ok(!expiring.includes(other.reference));
 });
 
 test("the command line connects to the emulator and completes an operation", async () => {

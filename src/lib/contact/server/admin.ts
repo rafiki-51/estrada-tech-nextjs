@@ -166,12 +166,22 @@ export async function getRequest(db: Firestore, value: string): Promise<AdminVie
 
 export type AdminFilter =
   | { status: ContactLifecycle["businessStatus"] }
-  | { review: "commercial" | "legal" };
-const filterSchema = z.union([z.strictObject({ status: statusSchema }), z.strictObject({ review: z.enum(["commercial", "legal"]) })]);
+  | { review: "commercial" | "legal" | "notification" };
+const filterSchema = z.union([z.strictObject({ status: statusSchema }), z.strictObject({ review: z.enum(["commercial", "legal", "notification"]) })]);
+
+const PENDING_NOTIFICATION = ["held", "queued", "processing", "retry", "manual_review"];
+const EXPIRY_NOTICE = 30 * 86_400_000;
+const isDue = {
+  commercial: needsCommercialReview,
+  legal: needsHoldReview,
+  // Deleting a request also deletes its embedded notification: warn while there is
+  // time to act. This only reports; it never postpones the commercial expiration.
+  notification: (record: ContactLifecycle, now: number) => record.expiresAt !== null && record.expiresAt <= now + EXPIRY_NOTICE,
+};
 
 /**
  * Lists requests by status or pending review. Equality filters only, so no composite
- * index is needed; due dates are decided by the engine. Unreadable documents are
+ * index is needed; due dates are decided after reading. Unreadable documents are
  * reported in `inconsistent`, and `truncated` warns that the list is incomplete.
  */
 export async function listRequests(db: Firestore, value: AdminFilter) {
@@ -181,6 +191,7 @@ export async function listRequests(db: Firestore, value: AdminFilter) {
   const base = db.collection(COLLECTION).where("kind", "==", "contact-request-v1");
   const query = "status" in filter ? base.where("businessStatus", "==", filter.status)
     : filter.review === "commercial" ? base.where("businessStatus", "==", "active")
+    : filter.review === "notification" ? base.where("notification.state", "in", PENDING_NOTIFICATION)
     : base.where("retentionHold.active", "==", true);
   const snapshot = await query.select(...READ_FIELDS).limit(LIST_LIMIT + 1).get();
   const now = snapshot.readTime.toMillis();
@@ -188,7 +199,7 @@ export async function listRequests(db: Firestore, value: AdminFilter) {
   for (const document of snapshot.docs.slice(0, LIST_LIMIT)) {
     try {
       const { lifecycle, audit } = readDocument(document.id, document.data(), now);
-      const selected = "status" in filter || (filter.review === "commercial" ? needsCommercialReview : needsHoldReview)(lifecycle, now);
+      const selected = "status" in filter || isDue[filter.review](lifecycle, now);
       if (selected) requests.push(view(document.id, lifecycle, audit));
     } catch (error) {
       if (!(error instanceof LifecycleError || error instanceof AdminFailure)) throw error;

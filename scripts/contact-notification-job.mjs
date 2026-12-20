@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
-import { Firestore } from "@google-cloud/firestore";
+import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { z } from "zod";
 
 const projectId = "estrada-engineering-dev";
@@ -14,6 +14,11 @@ const batchClaimBudget = 45_000;
 const maxAttempts = 4;
 const technicalKind = "contact-notification-technical-v1";
 const collectionName = "contactRequests";
+// Prepares a future TTL policy only; nothing here reads expiresAt or deletes.
+const retentionMs = 30 * 24 * 60 * minute;
+// "accepted" means accepted by the provider, not delivered to the recipient.
+const terminalStates = ["accepted", "failed"];
+const commercialFields = ["schemaVersion", "businessStatus", "reference", "privacy", "idempotency"];
 const timestamp = z.number().int().nonnegative();
 const progress = {
   attempts: z.number().int().min(1).max(maxAttempts),
@@ -90,10 +95,23 @@ function authorizedEvent(data, eventId) {
     data.notification?.eventId === eventId;
 }
 
-function finish(transaction, ref, eventId, progress, state, now, providerId) {
+// TTL deletes whole documents, and commercial requests share this collection and
+// field. A document carrying any commercial data never receives a technical expiry.
+function technicalExpiry(data, { state, finishedAt }) {
+  if (commercialFields.some(name => data[name] !== undefined)) return {};
+  // Every other state, manual_review included, still needs attention: no expiry,
+  // not even one left behind by a terminal event that was queued again by hand.
+  return { expiresAt: terminalStates.includes(state) ? Timestamp.fromMillis(finishedAt + retentionMs) : null };
+}
+
+function save(transaction, ref, data, notification) {
+  transaction.update(ref, { notification, ...technicalExpiry(data, notification) });
+}
+
+function finish(transaction, ref, data, eventId, progress, state, now, providerId) {
   const notification = { ...progress, eventId, state, finishedAt: now };
   if (providerId) notification.providerId = providerId;
-  transaction.update(ref, { notification });
+  save(transaction, ref, data, notification);
   return state;
 }
 
@@ -126,16 +144,16 @@ export async function processContactNotification({ db, eventId, send, clock = Da
     const firstAttemptAt = current.firstAttemptAt ?? now;
     const saved = { attempts: current.attempts, firstAttemptAt, payloadHash: current.payloadHash ?? payloadHash, ambiguous };
     if (saved.payloadHash !== payloadHash || firstAttemptAt > now) {
-      return finish(transaction, ref, eventId, saved, "manual_review", now);
+      return finish(transaction, ref, data, eventId, saved, "manual_review", now);
     }
     const deadline = firstAttemptAt + windowMs;
     if (current.attempts >= maxAttempts || now >= deadline) {
-      return finish(transaction, ref, eventId, saved, ambiguous ? "manual_review" : "failed", now);
+      return finish(transaction, ref, data, eventId, saved, ambiguous ? "manual_review" : "failed", now);
     }
     if (current.state === "retry" && current.retryAt > now) return "waiting";
     const progress = { ...saved, attempts: saved.attempts + 1 };
     const leaseUntil = Math.min(now + minute, deadline);
-    transaction.update(ref, { notification: { ...progress, eventId, state: "processing", token, leaseUntil } });
+    save(transaction, ref, data, { ...progress, eventId, state: "processing", token, leaseUntil });
     return { progress, leaseUntil, deadline };
   });
   if (typeof claim === "string") return claim;
@@ -156,15 +174,15 @@ export async function processContactNotification({ db, eventId, send, clock = Da
     if (!authorizedEvent(data, eventId) || data.notification.state !== "processing" ||
         data.notification.token !== token || claim.leaseUntil <= now) return "waiting";
     if (result.kind === "accepted") {
-      return finish(transaction, ref, eventId, claim.progress, "accepted", now, result.providerId);
+      return finish(transaction, ref, data, eventId, claim.progress, "accepted", now, result.providerId);
     }
     const progress = { ...claim.progress, ambiguous: claim.progress.ambiguous || result.ambiguous === true };
     const retryAt = now + Math.max(2 ** (progress.attempts - 1) * minute, result.delay ?? 0);
     if (result.kind === "retry" && progress.attempts < maxAttempts && retryAt < claim.deadline) {
-      transaction.update(ref, { notification: { ...progress, eventId, state: "retry", retryAt } });
+      save(transaction, ref, data, { ...progress, eventId, state: "retry", retryAt });
       return "retry";
     }
-    return finish(transaction, ref, eventId, progress, progress.ambiguous || result.kind === "review" ? "manual_review" : "failed", now);
+    return finish(transaction, ref, data, eventId, progress, progress.ambiguous || result.kind === "review" ? "manual_review" : "failed", now);
   });
 }
 
