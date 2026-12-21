@@ -157,3 +157,7 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 
 /* Portfolio pages own their section backgrounds and inner containers. */
 .site-main:has(> .corporate-portfolio) { max-width: none; padding: 0; }
+
+/* Blog pages own their section backgrounds and inner containers. */
+.site-main:has(> .corporate-blog) { max-width: none; padding: 0; }
+.site-nav a[aria-current="page"] { color: #f2f5fc; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 8px; }

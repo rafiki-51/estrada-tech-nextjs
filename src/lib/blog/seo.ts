@@ -1,0 +1,78 @@
+import type { Metadata } from "next";
+import { blogCategories } from "./categories";
+import { blogAuthor } from "./format";
+import type { BlogPostSummary } from "./posts";
+
+const siteName = "Estrada Engineering";
+export const blogIndexTitle = "Blog";
+export const blogIndexDescription = "Ideas sobre identidad y accesos, seguridad en la nube, IA y automatización para tomar decisiones tecnológicas con más claridad.";
+
+export const blogPostPath = (slug: string) => `/blog/${slug}`;
+const modifiedAt = (post: Pick<BlogPostSummary, "publishedAt" | "updatedAt">) => post.updatedAt ?? post.publishedAt;
+
+type UrlHelpers = { siteUrl: (pathname: string) => string; alternates: (pathname: string) => Metadata["alternates"] };
+
+export function blogIndexMetadata({ siteUrl, alternates }: UrlHelpers): Metadata {
+  const fullTitle = `${blogIndexTitle} | ${siteName}`;
+  return {
+    title: { absolute: fullTitle }, description: blogIndexDescription, alternates: alternates("/blog"),
+    openGraph: { title: fullTitle, description: blogIndexDescription, url: siteUrl("/blog"), siteName, locale: "es_CR", type: "website" },
+    twitter: { card: "summary", title: fullTitle, description: blogIndexDescription },
+  };
+}
+
+export function blogPostMetadata(post: BlogPostSummary, { siteUrl, alternates }: UrlHelpers): Metadata {
+  const fullTitle = `${post.title} | ${siteName}`;
+  const path = blogPostPath(post.slug);
+  return {
+    title: { absolute: fullTitle }, description: post.description, alternates: alternates(path),
+    // Drafts are never indexable, whatever the environment policy (defense in depth).
+    ...(post.status === "draft" ? { robots: { index: false, follow: false } } : {}),
+    openGraph: {
+      type: "article", title: fullTitle, description: post.description, url: siteUrl(path), siteName, locale: "es_CR",
+      publishedTime: post.publishedAt, modifiedTime: modifiedAt(post), section: blogCategories[post.category].label, authors: [blogAuthor],
+    },
+    twitter: { card: "summary", title: fullTitle, description: post.description },
+  };
+}
+
+export function blogPostingJsonLd(post: BlogPostSummary, siteUrl: (pathname: string) => string) {
+  const organization = { "@type": "Organization", name: blogAuthor, url: siteUrl("/") };
+  return {
+    "@context": "https://schema.org", "@type": "BlogPosting",
+    headline: post.title, description: post.description,
+    datePublished: post.publishedAt, dateModified: modifiedAt(post), inLanguage: "es",
+    articleSection: blogCategories[post.category].label,
+    author: organization, publisher: organization,
+    mainEntityOfPage: { "@type": "WebPage", "@id": siteUrl(blogPostPath(post.slug)) },
+  };
+}
+
+export function blogBreadcrumbJsonLd(post: Pick<BlogPostSummary, "slug" | "title">, siteUrl: (pathname: string) => string) {
+  return {
+    "@context": "https://schema.org", "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Inicio", item: siteUrl("/") },
+      { "@type": "ListItem", position: 2, name: "Blog", item: siteUrl("/blog") },
+      { "@type": "ListItem", position: 3, name: post.title, item: siteUrl(blogPostPath(post.slug)) },
+    ],
+  };
+}
+
+// The only text ever injected into a <script>: no character can close the
+// element or open markup, because <, > and & are emitted as JSON escapes.
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+}
+
+export type SitemapEntry = { url: string; lastModified?: string };
+
+// Published articles only, regardless of the caller (drafts never reach the sitemap).
+export function blogSitemapEntries(posts: readonly Pick<BlogPostSummary, "slug" | "status" | "publishedAt" | "updatedAt">[], siteUrl: (pathname: string) => string): SitemapEntry[] {
+  return [
+    { url: siteUrl("/blog") },
+    ...posts.filter(post => post.status === "published").map(post => ({ url: siteUrl(blogPostPath(post.slug)), lastModified: modifiedAt(post) })),
+  ];
+}

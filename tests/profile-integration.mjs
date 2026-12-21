@@ -47,14 +47,17 @@ async function serve(profile, overrides = {}) {
     const blocked = await command(["build", "--env=local", "--profile=public", "--origin=http://127.0.0.1:3000"], {}, 1);
     assert.match(blocked, /otro proceso/);
     const base = "http://127.0.0.1:3197";
-    for (const pathname of ["/", "/projects", "/contact", "/about", "/professional-profile", "/en-profile", "/services/cloud-solutions", "/blog/iam-explicado-simple"]) {
+    // The only blog article is a draft: served in REVIEW, 404 in PUBLIC.
+    const reviewOnly = new Set(["/blog/iam-explicado-simple"]);
+    for (const pathname of ["/", "/projects", "/contact", "/about", "/professional-profile", "/en-profile", "/services/cloud-solutions", "/blog", "/blog/iam-explicado-simple"]) {
       const response = await fetch(`${base}${pathname}`);
       const text = await response.text();
+      if (reviewOnly.has(pathname) && profile !== "review") { assert.equal(response.status, 404, pathname); continue; }
       assert.equal(response.status, 200, pathname);
       const productive = overrides.APP_ENV === "prd" || overrides.VERCEL_ENV === "production";
       assert.equal(response.headers.get("x-robots-tag"), productive ? null : "noindex, nofollow");
       if (!productive) { assert.match(text, /noindex/); assert.ok(!text.includes('rel="canonical"')); }
-      else assert.ok(text.includes('rel="canonical"') || pathname.startsWith("/blog/"));
+      else assert.ok(text.includes('rel="canonical"'), pathname);
       if (profile === "public") assertPublicText(text, pathname);
       if (pathname === "/contact") {
         assert.ok(!/<form\b|type="submit"/.test(text));
@@ -87,6 +90,7 @@ async function serve(profile, overrides = {}) {
     }
     const xml = await (await fetch(`${base}/sitemap.xml`)).text();
     for (const project of candidates()) assert.ok(!xml.includes(`/projects/${project.slug}`));
+    assert.ok(!xml.includes("/blog/iam-explicado-simple"), "draft article in sitemap");
     const robots = await (await fetch(`${base}/robots.txt`)).text();
     assert.match(robots, overrides.APP_ENV === "prd" || overrides.VERCEL_ENV === "production" ? /Allow: \// : /Disallow: \//);
     // Fetch a client asset and verify headers/content as served, not only on disk.
