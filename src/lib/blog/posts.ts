@@ -71,6 +71,24 @@ export function visiblePosts<T extends Pick<BlogPost, "status">>(posts: readonly
   return posts.filter(post => isPostVisible(post, profile));
 }
 
+const internalBlogLink = /^\/blog\/([^/?#]+)\/?(?:[?#].*)?$/;
+
+// Fail-closed: a visible article may only link to other articles visible in the
+// same profile. Invisible articles are not validated (they are never served).
+export function assertInternalBlogLinks(posts: readonly BlogPost[], profile: string | undefined): void {
+  const known = new Set(posts.map(post => post.slug));
+  const visible = visiblePosts(posts, profile);
+  const visibleSlugs = new Set(visible.map(post => post.slug));
+  for (const post of visible) {
+    for (const link of post.document.internalLinks) {
+      const slug = internalBlogLink.exec(link.href)?.[1];
+      if (slug === undefined || visibleSlugs.has(slug)) continue;
+      const reason = known.has(slug) ? `no está visible en el perfil "${profile ?? "desconocido"}" (es un borrador)` : "no existe";
+      throw new BlogContentError(post.file, `línea ${link.line}: el enlace "${link.href}" apunta al artículo "${slug}", que ${reason}`);
+    }
+  }
+}
+
 export function toSummary(post: BlogPost): BlogPostSummary {
   return {
     slug: post.slug, title: post.title, description: post.description, category: post.category,

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { cwd, env } from "node:process";
 import { appConfig } from "@/lib/app-config";
 import { BlogContentError } from "./errors";
-import { buildPosts, toSummary, visiblePosts, type BlogPost, type BlogPostSummary } from "./posts";
+import { assertInternalBlogLinks, buildPosts, toSummary, visiblePosts, type BlogPost, type BlogPostSummary } from "./posts";
 
 const contentDirectory = "src/content/blog";
 
@@ -25,7 +25,9 @@ function loadAllPosts(): readonly BlogPost[] {
     try { return { name: entry.name, source: readFileSync(join(directory, entry.name), "utf8") }; }
     catch { throw new BlogContentError(file, "archivo ilegible"); }
   });
-  const posts = Object.freeze(buildPosts(files, contentDirectory));
+  const built = buildPosts(files, contentDirectory);
+  assertInternalBlogLinks(built, appConfig.profile);
+  const posts = Object.freeze(built);
   // In development, re-read so Markdown edits show up without a restart.
   if (env.NODE_ENV === "production") cache = posts;
   return posts;

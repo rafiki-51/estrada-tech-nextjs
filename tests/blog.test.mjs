@@ -338,12 +338,93 @@ test("unreadable or unexpected content fails closed", () => {
   finally { fs.rmSync(missing, { recursive: true }); }
 });
 
-test("the real content directory parses and only holds the approved draft", () => {
+test("the real content directory parses and holds exactly the two approved drafts", () => {
   const content = sourceLoader({ appConfig: resolveConfig(localReview) })("src/lib/blog/content.ts");
   const posts = content.getVisibleBlogPosts();
-  same(posts.map(post => [post.slug, post.status, post.category, post.publishedAt]), [["iam-explicado-simple", "draft", "identidad-accesos", "2027-01-15"]]);
-  assert.ok(posts[0].document.hasConclusion);
+  // Same publishedAt: the slug breaks the tie ("ia-" sorts before "iam").
+  same(posts.map(post => [post.slug, post.status, post.category, post.publishedAt]), [
+    ["ia-en-las-empresas", "draft", "ia-automatizacion", "2027-01-15"],
+    ["iam-explicado-simple", "draft", "identidad-accesos", "2027-01-15"],
+  ]);
+  assert.ok(posts.every(post => post.document.hasConclusion));
   same(content.getPublishedBlogPosts(), []);
+  // The approved IA article links to the IAM one; the recorded line points at that link.
+  const ia = posts.find(post => post.slug === "ia-en-las-empresas");
+  const link = ia.document.internalLinks.find(item => item.href === "/blog/iam-explicado-simple");
+  assert.ok(link);
+  assert.ok(fs.readFileSync(path.join(repoRoot, ia.file), "utf8").split(/\r?\n/)[link.line - 1].includes("](/blog/iam-explicado-simple)"));
+  // PUBLIC and PRD: no draft is visible, so nothing is validated or served.
+  for (const config of [resolveConfig(localPublic), resolveConfig(production)]) same(sourceLoader({ appConfig: config })("src/lib/blog/content.ts").getVisibleBlogPosts(), []);
+});
+
+test("with two articles, the listing shows two cards and each article offers the other", async () => {
+  const review = sourceLoader({ appConfig: resolveConfig(localReview) });
+  const listing = renderToStaticMarkup(review("src/app/blog/page.tsx").default());
+  assert.equal((listing.match(/<article/g) ?? []).length, 2);
+  assert.ok(listing.includes('href="/blog/ia-en-las-empresas"') && listing.includes('href="/blog/iam-explicado-simple"'));
+  assert.ok(listing.indexOf("/blog/ia-en-las-empresas") < listing.indexOf("/blog/iam-explicado-simple"));
+  const page = review("src/app/blog/[slug]/page.tsx");
+  for (const [slug, other, otherTitle] of [["iam-explicado-simple", "ia-en-las-empresas", "Inteligencia artificial en las empresas"], ["ia-en-las-empresas", "iam-explicado-simple", "¿Qué es IAM?"]]) {
+    const html = renderToStaticMarkup(await page.default({ params: Promise.resolve({ slug }) }));
+    assert.ok(html.includes("SIGUE LEYENDO") && html.includes("Más del blog"), slug);
+    const related = html.slice(html.indexOf("SIGUE LEYENDO"));
+    assert.equal((related.match(/<article/g) ?? []).length, 1, slug);
+    assert.ok(related.includes(`href="/blog/${other}"`) && related.includes(otherTitle), slug);
+    assert.ok(!related.includes(`href="/blog/${slug}"`), "an article is never related to itself");
+  }
+  // A single visible article has nothing to recommend: the section is hidden.
+  const lone = frontmatter({ title: "Publicado" });
+  const single = fs.mkdtempSync(path.join(os.tmpdir(), "estrada-blog-test-"));
+  try {
+    fs.mkdirSync(path.join(single, "src", "content", "blog"), { recursive: true });
+    fs.writeFileSync(path.join(single, "src", "content", "blog", "unico.md"), lone);
+    const loneHtml = renderToStaticMarkup(await sourceLoader({ appConfig: resolveConfig(localPublic), cwd: single })("src/app/blog/[slug]/page.tsx").default({ params: Promise.resolve({ slug: "unico" }) }));
+    assert.ok(loneHtml.includes("Publicado") && !loneHtml.includes("SIGUE LEYENDO"));
+  } finally { fs.rmSync(single, { recursive: true }); }
+});
+
+// ---------- Internal blog links ----------
+
+const withLink = (overrides, href) => frontmatter(overrides).replace("Cuerpo del artículo.", `Ver [otro artículo](${href}) y [contacto](/contact).`);
+const loadVisible = (cwd, config) => sourceLoader({ appConfig: resolveConfig(config), cwd })("src/lib/blog/content.ts").getVisibleBlogPosts();
+
+test("an internal /blog/<slug> link to another visible article is accepted", () => {
+  withContent({ "origen.md": withLink({ title: "Origen" }, "/blog/destino"), "destino.md": publishedSource }, cwd => {
+    for (const config of [localPublic, production, localReview]) assert.equal(loadVisible(cwd, config).length, 2, config.APP_ENV);
+  });
+  // Query, fragment and trailing slash still name the same article; other internal routes are untouched.
+  for (const href of ["/blog/destino#seccion", "/blog/destino/", "/blog/destino?x=1"]) {
+    withContent({ "origen.md": withLink({}, href), "destino.md": publishedSource }, cwd => assert.equal(loadVisible(cwd, localPublic).length, 2, href));
+  }
+  for (const href of ["/contact", "/services/cybersecurity", "/blog"]) {
+    withContent({ "origen.md": withLink({}, href) }, cwd => assert.equal(loadVisible(cwd, localPublic).length, 1, href));
+  }
+});
+
+test("a link to a slug that does not exist fails the build with file, line and slug", () => {
+  withContent({ "origen.md": withLink({}, "/blog/fantasma"), "destino.md": publishedSource }, cwd => {
+    for (const config of [localPublic, localReview]) {
+      assert.throws(() => loadVisible(cwd, config), error => error.name === "BlogContentError" && /src\/content\/blog\/origen\.md: línea 10: .*"\/blog\/fantasma".*"fantasma", que no existe/.test(error.message), config.APP_BUILD_PROFILE);
+    }
+  });
+});
+
+test("a published article cannot link to a draft in PUBLIC, but can where the draft is visible", () => {
+  withContent({ "ia.md": withLink({ title: "Publicado" }, "/blog/iam"), "iam.md": draftSource }, cwd => {
+    for (const config of [localPublic, production]) {
+      assert.throws(() => loadVisible(cwd, config), error => /src\/content\/blog\/ia\.md: línea 10: .*"iam", que no está visible en el perfil "public"/.test(error.message), config.APP_ENV);
+    }
+    // REVIEW shows both articles, so the link is valid there.
+    assert.equal(loadVisible(cwd, localReview).length, 2);
+  });
+});
+
+test("articles that are not visible are never validated", () => {
+  // A draft with a broken link is ignored in PUBLIC (never served) but checked in REVIEW.
+  withContent({ "borrador.md": withLink({ status: "draft" }, "/blog/fantasma"), "publicado.md": publishedSource }, cwd => {
+    same(loadVisible(cwd, localPublic).map(post => post.slug), ["publicado"]);
+    assert.throws(() => loadVisible(cwd, localReview), /borrador\.md: línea 10/);
+  });
 });
 
 // ---------- SEO ----------

@@ -104,6 +104,7 @@ export const commonFiles = Object.freeze([
   "src/components/services/SolutionExampleGraphic.tsx",
   "src/components/services/SolutionExamplesSection.tsx",
   "src/components/services/services.module.css",
+  "src/content/blog/ia-en-las-empresas.md",
   "src/content/blog/iam-explicado-simple.md",
   "src/content/company.ts",
   "src/content/contact.ts",

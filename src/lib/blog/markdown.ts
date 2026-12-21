@@ -22,7 +22,9 @@ export type Block =
   | { type: "table"; header: Inline[][]; rows: Inline[][][] };
 
 export type TocEntry = { id: string; text: string };
-export type MarkdownDocument = { blocks: Block[]; toc: TocEntry[]; hasConclusion: boolean };
+// Internal links with the source line of the Markdown file, for cross-article validation.
+export type InternalLink = { href: string; line: number };
+export type MarkdownDocument = { blocks: Block[]; toc: TocEntry[]; hasConclusion: boolean; internalLinks: InternalLink[] };
 
 export const calloutLabels: Readonly<Record<CalloutKind, string>> = { practica: "Buena práctica", nota: "Nota", atencion: "Atención" };
 export const conclusionId = "conclusion";
@@ -58,7 +60,7 @@ function assertPlain(value: string, construct: string, fail: Fail) {
   if (/<[A-Za-z/!?]/.test(value)) fail("HTML crudo no admitido");
 }
 
-export function parseInline(source: string, fail: Fail): Inline[] {
+export function parseInline(source: string, fail: Fail, onLink?: (href: string, external: boolean) => void): Inline[] {
   const nodes: Inline[] = [];
   let text = "";
   const flush = () => { if (text) { nodes.push({ type: "text", value: text }); text = ""; } };
@@ -92,7 +94,9 @@ export function parseInline(source: string, fail: Fail): Inline[] {
       const match = /^\[([^\]\n]*)\]\(([^()\s]*)\)/.exec(rest);
       if (!match) fail("sintaxis de enlace no reconocida");
       assertPlain(match[1], "texto de enlace", fail);
-      flush(); nodes.push({ type: "link", text: match[1], ...validateHref(match[2], fail) });
+      const target = validateHref(match[2], fail);
+      onLink?.(target.href, target.external);
+      flush(); nodes.push({ type: "link", text: match[1], ...target });
       index += match[0].length; continue;
     }
     if (char === "<" && /^<[A-Za-z/!?]/.test(rest)) fail("HTML crudo no admitido");
@@ -103,8 +107,8 @@ export function parseInline(source: string, fail: Fail): Inline[] {
   return nodes;
 }
 
-function headingContent(source: string, fail: Fail): Inline[] {
-  const content = parseInline(source, fail);
+function headingContent(source: string, fail: Fail, parse: (source: string) => Inline[]): Inline[] {
+  const content = parse(source);
   if (content.some(node => node.type !== "text" && node.type !== "code")) fail("los títulos solo admiten texto y código en línea");
   return content;
 }
@@ -134,10 +138,23 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
   let lineIndex = 0;
   const fail: Fail = detail => { throw new BlogContentError(file, `línea ${firstLine + lineIndex}: ${detail}`); };
   let conclusions = 0;
+  const internalLinks: InternalLink[] = [];
+  let searchFrom = 0;
+  // Resolve the line of an internal link inside the block being parsed.
+  const onLink = (href: string, external: boolean) => {
+    if (external) return;
+    const needle = `](${href})`;
+    let found = Math.min(lineIndex, lines.length - 1);
+    for (let index = searchFrom; index <= Math.min(lineIndex, lines.length - 1); index++) if (lines[index].includes(needle)) { found = index; break; }
+    searchFrom = found;
+    internalLinks.push({ href, line: firstLine + found });
+  };
+  const inline = (source: string) => parseInline(source, fail, onLink);
 
   while (lineIndex < lines.length) {
     const line = lines[lineIndex];
     if (line.trim() === "") { lineIndex++; continue; }
+    searchFrom = lineIndex;
 
     if (line.startsWith("```")) {
       const label = line.slice(3).trim();
@@ -156,7 +173,7 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
       if (/^# /.test(line)) fail("el h1 está reservado para el título (usa ##)");
       const match = /^(#{2,3}) (.+)$/.exec(line);
       if (!match) fail("encabezado no admitido (solo ## y ###)");
-      const content = headingContent(match[2].trim(), fail);
+      const content = headingContent(match[2].trim(), fail, inline);
       if (match[1].length === 2) blocks.push({ type: "heading", level: 2, id: "", text: plainText(content), content });
       else blocks.push({ type: "heading", level: 3, content });
       lineIndex++; continue;
@@ -170,7 +187,7 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
       lineIndex++;
       const paragraphs: Inline[][] = [];
       let current: string[] = [];
-      const close = () => { if (current.length) { paragraphs.push(parseInline(current.join(" "), fail)); current = []; } };
+      const close = () => { if (current.length) { paragraphs.push(inline(current.join(" "))); current = []; } };
       while (lineIndex < lines.length && lines[lineIndex].startsWith(">")) {
         const inner = lines[lineIndex].replace(/^> ?/, "");
         if (inner.trim() === "") close();
@@ -196,11 +213,11 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
       while (lineIndex < lines.length && lines[lineIndex].startsWith("|")) {
         const cells = splitRow(lines[lineIndex].trimEnd(), fail);
         if (cells.length !== header.length) fail("la fila no tiene el mismo número de celdas que el encabezado");
-        rows.push(cells.map(cell => parseInline(cell, fail)));
+        rows.push(cells.map(cell => inline(cell)));
         lineIndex++;
       }
       if (header.some(cell => !cell)) { lineIndex--; fail("encabezado de tabla con celdas vacías"); }
-      blocks.push({ type: "table", header: header.map(cell => parseInline(cell, fail)), rows });
+      blocks.push({ type: "table", header: header.map(cell => inline(cell)), rows });
       continue;
     }
 
@@ -216,7 +233,7 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
           fail("la lista debe separarse con una línea en blanco y cada elemento ocupar una línea");
         }
         if (!item[1].trim()) fail("elemento de lista vacío");
-        items.push(parseInline(item[1].trim(), fail));
+        items.push(inline(item[1].trim()));
         lineIndex++;
       }
       blocks.push({ type: "list", ordered, items });
@@ -232,7 +249,7 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
       paragraph.push(current.trim());
       lineIndex++;
     }
-    blocks.push({ type: "paragraph", content: parseInline(paragraph.join(" "), fail) });
+    blocks.push({ type: "paragraph", content: inline(paragraph.join(" ")) });
   }
 
   // Stable, unique h2 ids; the conclusion id is reserved when present.
@@ -249,5 +266,5 @@ export function parseMarkdown(body: string, file: string, firstLine = 1): Markdo
     toc.push({ id, text: block.text });
   }
   if (conclusions) toc.push({ id: conclusionId, text: conclusionLabel });
-  return { blocks, toc, hasConclusion: conclusions > 0 };
+  return { blocks, toc, hasConclusion: conclusions > 0, internalLinks };
 }
