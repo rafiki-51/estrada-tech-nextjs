@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import type { ProfileLocale } from "@/types/founder-profile";
-import { pageAlternates, siteUrl } from "@/lib/site-metadata";
+import { openGraphImages, pageAlternates, siteUrl, twitterImages } from "@/lib/site-metadata";
 
 export function getProfileMetadata(locale: ProfileLocale): Metadata {
   const english = locale === "en";
@@ -13,7 +13,7 @@ export function getProfileMetadata(locale: ProfileLocale): Metadata {
   return {
     title, description,
     alternates: pageAlternates(pathname, { es: "/professional-profile", en: "/en-profile" }),
-    openGraph: { title: `${title} | Estrada Engineering`, description, url: canonical, siteName: "Estrada Engineering", type: "profile", locale: english ? "en_US" : "es_CR", alternateLocale: english ? ["es_CR"] : ["en_US"] },
-    twitter: { card: "summary", title: `${title} | Estrada Engineering`, description },
+    openGraph: { title: `${title} | Estrada Engineering`, description, url: canonical, siteName: "Estrada Engineering", type: "profile", locale: english ? "en_US" : "es_CR", alternateLocale: english ? ["es_CR"] : ["en_US"], images: openGraphImages },
+    twitter: { card: "summary_large_image", title: `${title} | Estrada Engineering`, description, images: twitterImages },
   };
 }

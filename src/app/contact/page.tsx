@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { pageAlternates, siteUrl } from "@/lib/site-metadata";
+import { openGraphImages, pageAlternates, siteUrl, twitterImages } from "@/lib/site-metadata";
 import { ContactHero } from "@/components/contact/ContactHero";
 import { ContactChannels } from "@/components/contact/ContactChannels";
 import { ContactNextSteps } from "@/components/contact/ContactNextSteps";
@@ -12,8 +12,8 @@ const description = "Conversemos sobre las necesidades tecnológicas de tu empre
 const url = siteUrl("/contact");
 export const metadata: Metadata = {
   title, description, alternates: pageAlternates("/contact"),
-  openGraph: { title: "Contacto | Estrada Engineering", description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website" },
-  twitter: { card: "summary", title: "Contacto | Estrada Engineering", description },
+  openGraph: { title: "Contacto | Estrada Engineering", description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website", images: openGraphImages },
+  twitter: { card: "summary_large_image", title: "Contacto | Estrada Engineering", description, images: twitterImages },
 };
 
 export default async function ContactPage() {

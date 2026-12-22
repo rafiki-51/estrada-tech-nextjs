@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { pageAlternates, siteUrl } from "@/lib/site-metadata";
+import { openGraphImages, pageAlternates, siteUrl, twitterImages } from "@/lib/site-metadata";
 import { getEnabledServicePages, getServicePage } from "@/content/service-pages";
 import { ServicePage } from "@/components/services/ServicePage";
 
@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: content.seo.title,
     description: content.seo.description,
     alternates: pageAlternates(`/services/${service.slug}`),
-    openGraph: { title, description: content.seo.description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website" },
-    twitter: { card: "summary", title, description: content.seo.description },
+    openGraph: { title, description: content.seo.description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website", images: openGraphImages },
+    twitter: { card: "summary_large_image", title, description: content.seo.description, images: twitterImages },
   };
 }
 

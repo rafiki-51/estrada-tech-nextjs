@@ -441,8 +441,10 @@ test("article and listing metadata include title, canonical, Open Graph article 
   same(metadata.openGraph, {
     type: "article", title: "Guía: IAM | Estrada Engineering", description: "Descripción", url: "https://estradatechsolutions.com/blog/guia",
     siteName: "Estrada Engineering", locale: "es_CR", publishedTime: "2026-05-01", modifiedTime: "2026-06-01", section: "Identidad y accesos", authors: ["Estrada Engineering"],
+    images: [{ url: "https://estradatechsolutions.com/opengraph-image.png", width: 1200, height: 630, alt: "Estrada Engineering: ingeniería aplicada a los retos de tu negocio", type: "image/png" }],
   });
-  assert.equal(metadata.twitter.card, "summary");
+  assert.equal(metadata.twitter.card, "summary_large_image");
+  same(metadata.twitter.images, [{ url: "https://estradatechsolutions.com/opengraph-image.png", width: 1200, height: 630, alt: "Estrada Engineering: ingeniería aplicada a los retos de tu negocio" }]);
   assert.equal(metadata.robots, undefined);
   assert.equal(plain(seo.blogPostMetadata(summary, { siteUrl, alternates })).openGraph.modifiedTime, "2026-05-01");
   same(plain(seo.blogPostMetadata({ ...summary, status: "draft" }, { siteUrl, alternates })).robots, { index: false, follow: false });
@@ -466,7 +468,9 @@ test("JSON-LD BlogPosting and BreadcrumbList are complete and safely serialized"
   assert.equal(posting.datePublished, "2026-05-01");
   assert.equal(posting.dateModified, "2026-05-01");
   same(plain(posting.author), { "@type": "Organization", name: "Estrada Engineering", url: "https://estradatechsolutions.com/" });
-  same(plain(posting.publisher), plain(posting.author));
+  // The publisher carries the approved 512x512 logo as an ImageObject; the author stays plain.
+  same(plain(posting.publisher), { ...plain(posting.author), logo: { "@type": "ImageObject", url: "https://estradatechsolutions.com/logo-512.png", width: 512, height: 512 } });
+  assert.equal(posting.author.logo, undefined);
   assert.equal(posting.mainEntityOfPage["@id"], "https://estradatechsolutions.com/blog/guia");
   const breadcrumb = seo.blogBreadcrumbJsonLd(summary, siteUrl);
   same(breadcrumb.itemListElement.map(item => item.name), ["Inicio", "Blog", "Guía: IAM"]);

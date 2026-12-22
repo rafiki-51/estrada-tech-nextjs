@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { blogCategories } from "./categories";
+import { organizationLogoPath, organizationLogoSize, socialImage } from "../social-image";
 import { blogAuthor } from "./format";
 import type { BlogPostSummary } from "./posts";
 
@@ -16,8 +17,8 @@ export function blogIndexMetadata({ siteUrl, alternates }: UrlHelpers): Metadata
   const fullTitle = `${blogIndexTitle} | ${siteName}`;
   return {
     title: { absolute: fullTitle }, description: blogIndexDescription, alternates: alternates("/blog"),
-    openGraph: { title: fullTitle, description: blogIndexDescription, url: siteUrl("/blog"), siteName, locale: "es_CR", type: "website" },
-    twitter: { card: "summary", title: fullTitle, description: blogIndexDescription },
+    openGraph: { title: fullTitle, description: blogIndexDescription, url: siteUrl("/blog"), siteName, locale: "es_CR", type: "website", images: [{ ...socialImage(siteUrl), type: "image/png" }] },
+    twitter: { card: "summary_large_image", title: fullTitle, description: blogIndexDescription, images: [socialImage(siteUrl)] },
   };
 }
 
@@ -31,19 +32,22 @@ export function blogPostMetadata(post: BlogPostSummary, { siteUrl, alternates }:
     openGraph: {
       type: "article", title: fullTitle, description: post.description, url: siteUrl(path), siteName, locale: "es_CR",
       publishedTime: post.publishedAt, modifiedTime: modifiedAt(post), section: blogCategories[post.category].label, authors: [blogAuthor],
+      images: [{ ...socialImage(siteUrl), type: "image/png" }],
     },
-    twitter: { card: "summary", title: fullTitle, description: post.description },
+    twitter: { card: "summary_large_image", title: fullTitle, description: post.description, images: [socialImage(siteUrl)] },
   };
 }
 
 export function blogPostingJsonLd(post: BlogPostSummary, siteUrl: (pathname: string) => string) {
   const organization = { "@type": "Organization", name: blogAuthor, url: siteUrl("/") };
+  // Google asks for the publisher logo as an image (>= 112x112); the approved asset is 512x512.
+  const publisher = { ...organization, logo: { "@type": "ImageObject", url: siteUrl(organizationLogoPath), ...organizationLogoSize } };
   return {
     "@context": "https://schema.org", "@type": "BlogPosting",
     headline: post.title, description: post.description,
     datePublished: post.publishedAt, dateModified: modifiedAt(post), inLanguage: "es",
     articleSection: blogCategories[post.category].label,
-    author: organization, publisher: organization,
+    author: organization, publisher,
     mainEntityOfPage: { "@type": "WebPage", "@id": siteUrl(blogPostPath(post.slug)) },
   };
 }
