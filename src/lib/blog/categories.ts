@@ -27,20 +27,20 @@ export const blogCategories: Readonly<Record<BlogCategoryId, BlogCategory>> = {
   "seguridad-nube": {
     id: "seguridad-nube",
     label: "Seguridad en la nube",
-    serviceSlug: "cloud-solutions",
-    serviceName: "Cloud Solutions",
-    ctaTitle: "¿Quieres llevar tu operación a la nube con seguridad?",
-    ctaAccent: "con seguridad?",
-    ctaText: "Evaluamos tu entorno actual y te proponemos una arquitectura protegida, con controles claros desde el inicio.",
+    serviceSlug: "cybersecurity",
+    serviceName: "Cybersecurity",
+    ctaTitle: "¿Tu entorno en la nube está configurado de forma segura?",
+    ctaAccent: "configurado de forma segura?",
+    ctaText: "Revisamos permisos, redes, configuraciones y cifrado de tu entorno en la nube y te proponemos mejoras priorizadas según el riesgo.",
   },
   "ia-automatizacion": {
     id: "ia-automatizacion",
     label: "IA y automatización",
     serviceSlug: "ai-automation",
     serviceName: "AI & Automation",
-    ctaTitle: "¿Tienes tareas repetitivas que podrías automatizar?",
-    ctaAccent: "que podrías automatizar?",
-    ctaText: "Identificamos los procesos con más impacto y te ayudamos a automatizarlos con IA de forma responsable.",
+    ctaTitle: "¿Quieres llevar la IA de la prueba a tus procesos?",
+    ctaAccent: "de la prueba a tus procesos?",
+    ctaText: "Identificamos un proceso con impacto medible y te ayudamos a integrar la IA en él, con seguridad y supervisión humana.",
   },
   "ingenieria-software": {
     id: "ingenieria-software",
@@ -49,7 +49,7 @@ export const blogCategories: Readonly<Record<BlogCategoryId, BlogCategory>> = {
     serviceName: "Software Engineering",
     ctaTitle: "¿Necesitas un sistema a la medida de tu negocio?",
     ctaAccent: "a la medida de tu negocio?",
-    ctaText: "Diseñamos y construimos contigo software mantenible, alineado con tus procesos y objetivos.",
+    ctaText: "Diseñamos y construimos contigo software mantenible, integrado con tus sistemas y alineado con tus procesos.",
   },
 };
 

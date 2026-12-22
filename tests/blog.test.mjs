@@ -263,7 +263,7 @@ test("category map covers every category with an existing service and a valid CT
   const { services } = load("src/content/services.ts");
   same(Object.keys(blogCategories), [...blogCategoryIds]);
   same(blogCategoryIds.map(id => blogCategories[id].label), ["Identidad y accesos", "Seguridad en la nube", "IA y automatización", "Ingeniería de software"]);
-  same(blogCategoryIds.map(id => blogCategories[id].serviceSlug), ["cybersecurity", "cloud-solutions", "ai-automation", "software-engineering"]);
+  same(blogCategoryIds.map(id => blogCategories[id].serviceSlug), ["cybersecurity", "cybersecurity", "ai-automation", "software-engineering"]);
   for (const id of blogCategoryIds) {
     const category = blogCategories[id];
     const service = services.find(item => item.slug === category.serviceSlug);
