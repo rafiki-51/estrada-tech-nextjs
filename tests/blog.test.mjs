@@ -469,7 +469,7 @@ test("JSON-LD BlogPosting and BreadcrumbList are complete and safely serialized"
   assert.equal(posting.dateModified, "2026-05-01");
   same(plain(posting.author), { "@type": "Organization", name: "Estrada Engineering", url: "https://estradatechsolutions.com/" });
   // The publisher carries the approved 512x512 logo as an ImageObject; the author stays plain.
-  same(plain(posting.publisher), { ...plain(posting.author), logo: { "@type": "ImageObject", url: "https://estradatechsolutions.com/logo-512.png", width: 512, height: 512 } });
+  same(plain(posting.publisher), { ...plain(posting.author), "@id": "https://estradatechsolutions.com/#organization", logo: { "@type": "ImageObject", url: "https://estradatechsolutions.com/logo-512.png", width: 512, height: 512 } });
   assert.equal(posting.author.logo, undefined);
   assert.equal(posting.mainEntityOfPage["@id"], "https://estradatechsolutions.com/blog/guia");
   const breadcrumb = seo.blogBreadcrumbJsonLd(summary, siteUrl);
@@ -479,7 +479,7 @@ test("JSON-LD BlogPosting and BreadcrumbList are complete and safely serialized"
   assert.ok(!/[<>&\u2028]/.test(serialized), serialized);
   assert.ok(serialized.includes("\\u003c/script\\u003e") && serialized.includes("\\u0026"));
   same(JSON.parse(serialized), hostile, "escaping preserves the data");
-  const { JsonLd } = load("src/components/blog/JsonLd.tsx");
+  const { JsonLd } = load("src/components/JsonLd.tsx");
   const html = renderToStaticMarkup(React.createElement(JsonLd, { data: hostile }));
   assert.equal((html.match(/<\/script>/g) ?? []).length, 1, "the payload cannot close the script element");
 });
@@ -493,7 +493,7 @@ test("dangerouslySetInnerHTML appears only in the JSON-LD component", () => {
     }
   })(path.join(repoRoot, "src"));
   const users = files.filter(file => fs.readFileSync(file, "utf8").includes("dangerouslySetInnerHTML")).map(file => path.relative(repoRoot, file).replaceAll("\\", "/"));
-  same(users, ["src/components/blog/JsonLd.tsx"]);
+  same(users, ["src/components/JsonLd.tsx"]);
 });
 
 test("sitemap lists /blog and published articles only, with lastModified, and nothing outside PRD", () => {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { blogCategories } from "./categories";
+import { organizationId } from "../organization-seo";
 import { organizationLogoPath, organizationLogoSize, socialImage } from "../social-image";
 import { blogAuthor } from "./format";
 import type { BlogPostSummary } from "./posts";
@@ -41,7 +42,8 @@ export function blogPostMetadata(post: BlogPostSummary, { siteUrl, alternates }:
 export function blogPostingJsonLd(post: BlogPostSummary, siteUrl: (pathname: string) => string) {
   const organization = { "@type": "Organization", name: blogAuthor, url: siteUrl("/") };
   // Google asks for the publisher logo as an image (>= 112x112); the approved asset is 512x512.
-  const publisher = { ...organization, logo: { "@type": "ImageObject", url: siteUrl(organizationLogoPath), ...organizationLogoSize } };
+  // The publisher is the same organization entity the home page declares (@id).
+  const publisher = { ...organization, "@id": organizationId(siteUrl), logo: { "@type": "ImageObject", url: siteUrl(organizationLogoPath), ...organizationLogoSize } };
   return {
     "@context": "https://schema.org", "@type": "BlogPosting",
     headline: post.title, description: post.description,
@@ -63,13 +65,8 @@ export function blogBreadcrumbJsonLd(post: Pick<BlogPostSummary, "slug" | "title
   };
 }
 
-// The only text ever injected into a <script>: no character can close the
-// element or open markup, because <, > and & are emitted as JSON escapes.
-export function serializeJsonLd(data: unknown): string {
-  return JSON.stringify(data)
-    .replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
-    .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-}
+// Kept here for callers that already import it from the blog SEO helpers.
+export { serializeJsonLd } from "../json-ld";
 
 export type SitemapEntry = { url: string; lastModified?: string };
 

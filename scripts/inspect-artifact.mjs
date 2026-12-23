@@ -23,6 +23,13 @@ export function forbiddenText() {
   const records = [...candidates(), ...privateInventory("src/content/projects.ts", "archivedProjects")];
   return [...new Set(records.flatMap(project => [project.summary, project.details?.context, project.details?.solution]).filter(text => text && text.length > 40))];
 }
+// Texts proper to the given archived projects (name plus long descriptive texts). Scoped by slug
+// because archivedProjects also lists projects that are legitimately shown in REVIEW.
+export function archivedProjectText(slugs) {
+  const records = privateInventory("src/content/projects.ts", "archivedProjects").filter(project => slugs.includes(project.slug));
+  assert.deepEqual(records.map(project => project.slug).sort(), [...slugs].sort(), "archived project missing from the inventory");
+  return [...new Set(records.flatMap(project => [project.name, ...[project.summary, project.details?.context, project.details?.solution].filter(text => text && text.length > 40)]))];
+}
 export function assertPublicText(text, label) {
   for (const marker of forbiddenText()) assert.ok(!text.includes(marker) && !text.includes(JSON.stringify(marker).slice(1, -1)), `Texto privado en ${label}`);
 }

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawn, fork } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { candidates, assertPublicText, inspectArtifact } from "../scripts/inspect-artifact.mjs";
+import { candidates, archivedProjectText, assertPublicText, inspectArtifact } from "../scripts/inspect-artifact.mjs";
 
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
 for (const key of ["APP_ENV", "APP_BUILD_PROFILE", "APP_ORIGIN", "NODE_ENV", "VERCEL", "VERCEL_ENV", "VERCEL_URL"]) delete env[key];
@@ -78,7 +78,27 @@ async function serve(profile, overrides = {}) {
       const response = await fetch(`${base}/projects/${project.slug}`);
       assert.equal(response.status, profile === "review" ? 200 : 404, project.slug);
     }
-    for (const route of ["/projects/academic-system", "/projects/not-authorized"]) assert.equal((await fetch(`${base}${route}`)).status, 404, route);
+    // Archived projects with an approved legacy redirect answer 308 -> /projects in every profile;
+    // neither that response nor its destination may contain their own texts.
+    const archivedRedirects = ["academic-system", "gym-system", "product-comparator"];
+    const archivedMarkers = archivedProjectText(archivedRedirects);
+    const assertNoArchivedText = (text, label) => {
+      for (const marker of archivedMarkers) assert.ok(!text.includes(marker) && !text.includes(JSON.stringify(marker).slice(1, -1)), `Texto archivado en ${label}`);
+    };
+    for (const slug of archivedRedirects) {
+      const route = `/projects/${slug}`;
+      const redirect = await fetch(`${base}${route}`, { redirect: "manual" });
+      assert.equal(redirect.status, 308, route);
+      const location = new URL(redirect.headers.get("location"), base);
+      assert.equal(location.origin, new URL(base).origin, route);
+      assert.equal(`${location.pathname}${location.search}${location.hash}`, "/projects", route);
+      assertNoArchivedText(await redirect.text(), `308 ${route}`);
+      const destination = await fetch(location);
+      assert.equal(destination.status, 200, `${route} destination`);
+      assertNoArchivedText(await destination.text(), `destino de ${route}`);
+    }
+    // Unknown slugs without a redirect remain 404.
+    for (const route of ["/projects/not-authorized"]) assert.equal((await fetch(`${base}${route}`)).status, 404, route);
     // Without a backend, REVIEW reports it as unavailable; PUBLIC and Vercel hide it.
     const contactStatus = await fetch(`${base}/api/contact`);
     assert.equal(contactStatus.status, profile === "review" ? 503 : 404, "/api/contact");

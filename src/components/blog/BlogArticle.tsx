@@ -4,7 +4,7 @@ import { blogAuthor, formatLongDate, splitTitle } from "@/lib/blog/format";
 import type { BlogPost, BlogPostSummary } from "@/lib/blog/posts";
 import { BlogCard, DraftBadge } from "./BlogCard";
 import { MarkdownContent } from "./MarkdownContent";
-import { JsonLd } from "./JsonLd";
+import { JsonLd } from "@/components/JsonLd";
 import styles from "./blog.module.css";
 
 type Props = { post: BlogPost; related: readonly BlogPostSummary[]; jsonLd: readonly unknown[] };
