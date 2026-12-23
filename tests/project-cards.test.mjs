@@ -33,8 +33,10 @@ function sourceLoader(appConfig, projects) {
       if (name === "next/image") return { default: function ImageStub(props) { return React.createElement("img", props); } };
       if (name === "next/navigation") return { notFound() { throw new Error("NEXT_HTTP_ERROR_FALLBACK;404"); }, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
       // CSS modules are stubbed only so components render. Without esModuleInterop, `styles.x`
-      // compiles to `module.default.x`, which is undefined here: assertions use data-* markers, never classes.
-      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      // compiles to `module.default.x`: the default export is the proxy itself, so `styles.x` is "x".
+      // It must not be a string: `"default".link` is String.prototype.link, a function, and React
+      // warned about an invalid className on <a>. Assertions use data-* markers, never classes.
+      if (name.endsWith(".css")) { const styles = new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "default" ? styles : String(key) }); return styles; }
       if (!name.startsWith("@/") && !name.startsWith(".")) return nodeRequire(name);
       const base = name.startsWith("@/") ? path.resolve(repoRoot, "src", name.slice(2)) : path.resolve(path.dirname(filename), name);
       const target = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());

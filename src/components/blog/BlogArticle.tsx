@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { services } from "@/content/services";
 import { blogCategories } from "@/lib/blog/categories";
 import { blogAuthor, formatLongDate, splitTitle } from "@/lib/blog/format";
 import type { BlogPost, BlogPostSummary } from "@/lib/blog/posts";
@@ -11,6 +12,7 @@ type Props = { post: BlogPost; related: readonly BlogPostSummary[]; jsonLd: read
 
 export function BlogArticle({ post, related, jsonLd }: Props) {
   const category = blogCategories[post.category];
+  const serviceName = services.find(service => service.slug === category.serviceSlug)?.spanishName ?? "ingeniería";
   const title = splitTitle(post.title);
   const ctaLead = category.ctaTitle.slice(0, category.ctaTitle.length - category.ctaAccent.length).trim();
   return <div className={`corporate-blog ${styles.page}`}>
@@ -62,7 +64,7 @@ export function BlogArticle({ post, related, jsonLd }: Props) {
           </div>
           <div className="contact-actions">
             <Link className="button button-primary" href="/contact">Hablemos de tu proyecto</Link>
-            <Link className="text-link" href={`/services/${category.serviceSlug}`}>Conoce nuestro servicio de {category.serviceName} →</Link>
+            <Link className="text-link" href={`/services/${category.serviceSlug}`}>Conoce nuestro servicio de {serviceName} →</Link>
           </div>
         </div>
       </div>

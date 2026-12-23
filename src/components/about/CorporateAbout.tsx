@@ -32,7 +32,7 @@ export function CorporateAbout() {
       </div></section>
       <section className={styles.section} aria-labelledby="approach-title"><div className={`${styles.shell} ${styles.approach}`}>
         <div><p className="eyebrow">ENFOQUE TECNOLÓGICO INTEGRAL</p><h2 id="approach-title">Distintas disciplinas.<br /><span>Una visión conectada.</span></h2><p className={styles.intro}>{company.approach}</p></div>
-        <nav aria-label="Pilares de soluciones" className={styles.pillars}>{pillars.map(({ service }) => <Link key={service.id} href={`/services/${service.slug}`}><ServiceIcon name={service.icon} /><span>{service.name}</span></Link>)}</nav>
+        <nav aria-label="Pilares de soluciones" className={styles.pillars}>{pillars.map(({ service }) => <Link key={service.id} href={`/services/${service.slug}`}><ServiceIcon name={service.icon} /><span>{service.spanishName}</span></Link>)}</nav>
       </div></section>
       <section className={styles.founderSection} aria-labelledby="founder-title"><div className={`${styles.shell} ${styles.founder}`}>
         <div><p className="eyebrow">LIDERAZGO Y TRAYECTORIA</p><h2 id="founder-title">{company.founder.name}</h2><p className={styles.role}>{company.founder.role}</p></div>

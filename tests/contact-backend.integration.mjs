@@ -320,7 +320,7 @@ test("hydrated form stores through its real handler, blocks double click and ret
     const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     const require = name => {
       if (name === "react") return hooks;
-      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      if (name.endsWith(".css")) { const styles = new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "default" ? styles : String(key) }); return styles; }
       if (!name.startsWith("@/") && !name.startsWith(".")) return nativeRequire(name);
       const base = name.startsWith("@/") ? path.resolve("src", name.slice(2)) : path.resolve(path.dirname(filename), name);
       const file = [`${base}.ts`, `${base}.tsx`].find(f => fs.existsSync(f)); return loadForm(file);

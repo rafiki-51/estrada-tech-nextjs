@@ -89,9 +89,9 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 .footer-email { overflow-wrap: anywhere; }
 .footer-bottom { border-top: 1px solid #1c293d; padding-block: 1.5rem; display: flex; justify-content: space-between; gap: 1rem; color: #90a0b7; font-size: .875rem; }
 @media (min-width: 1600px) { .hero-grid { padding-block: 100px; } }
-@media (max-width: 1050px) { .header-inner { gap: 1rem; } .site-nav { gap: 1rem; } .header-cta-desktop { display: none; } .header-cta-compact { display: inline; } .hero-grid { gap: 2rem; } .service-card { padding: 1.5rem; } .approach-grid { gap: 3rem; } .footer-grid { grid-template-columns: 1fr 1fr; } .contact-panel { padding: 2.5rem; } }
-@media (max-width: 800px) { .section-shell, .header-inner { width: calc(100% - 3rem); } .header-inner { padding-block: 1.3rem; flex-wrap: wrap; } .site-nav { width: 100%; justify-content: space-between; gap: .75rem; flex-wrap: wrap; } .hero-grid { grid-template-columns: 1fr; padding-block: 3.5rem; } .hero h1 { font-size: clamp(2.75rem, 6vw, 3.75rem); } .section-space { padding-block: 4rem; } .split-heading, .approach-grid { grid-template-columns: 1fr; gap: 1.5rem; } .services-grid { grid-template-columns: repeat(2, 1fr); } .process-grid { grid-template-columns: repeat(2, 1fr); gap: 2.5rem 2rem; } .featured-grid { grid-template-columns: 1fr; } .featured-card { display: grid; grid-template-columns: .7fr 1fr; } .project-visual { height: 100%; } .contact-panel { grid-template-columns: 1fr; gap: 2rem; } .contact-actions { align-items: flex-start; } }
-@media (max-width: 500px) { .section-shell, .header-inner { width: calc(100% - 2.5rem); } .site-main { padding-inline: 1.25rem; } .site-nav { font-size: 1rem; } .hero h1 { font-size: clamp(2.1rem, 8.5vw, 2.75rem); } .hero-description { font-size: 1.15rem; } .button-row { flex-direction: column; } .services-grid, .process-grid, .footer-grid, .featured-card { grid-template-columns: 1fr; } .service-card { padding: 1.8rem; } .contact-panel { padding: 1.8rem; } .contact-actions .button { width: 100%; } .footer-bottom { flex-direction: column; } .project-visual { min-height: 150px; } .section-heading { margin-bottom: 2.2rem; } }
+@media (max-width: 1050px) { .hero-grid { gap: 2rem; } .service-card { padding: 1.5rem; } .approach-grid { gap: 3rem; } .footer-grid { grid-template-columns: 1fr 1fr; } .contact-panel { padding: 2.5rem; } }
+@media (max-width: 800px) { .section-shell { width: calc(100% - 3rem); } .hero-grid { grid-template-columns: 1fr; padding-block: 3.5rem; } .hero h1 { font-size: clamp(2.75rem, 6vw, 3.75rem); } .section-space { padding-block: 4rem; } .split-heading, .approach-grid { grid-template-columns: 1fr; gap: 1.5rem; } .services-grid { grid-template-columns: repeat(2, 1fr); } .process-grid { grid-template-columns: repeat(2, 1fr); gap: 2.5rem 2rem; } .featured-grid { grid-template-columns: 1fr; } .featured-card { display: grid; grid-template-columns: .7fr 1fr; } .project-visual { height: 100%; } .contact-panel { grid-template-columns: 1fr; gap: 2rem; } .contact-actions { align-items: flex-start; } }
+@media (max-width: 500px) { .section-shell { width: calc(100% - 2.5rem); } .site-main { padding-inline: 1.25rem; } .hero h1 { font-size: clamp(2.1rem, 8.5vw, 2.75rem); } .hero-description { font-size: 1.15rem; } .button-row { flex-direction: column; } .services-grid, .process-grid, .footer-grid, .featured-card { grid-template-columns: 1fr; } .service-card { padding: 1.8rem; } .contact-panel { padding: 1.8rem; } .contact-actions .button { width: 100%; } .footer-bottom { flex-direction: column; } .project-visual { min-height: 150px; } .section-heading { margin-bottom: 2.2rem; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* Phase 1: connected architecture and commercial entry points. */
@@ -107,32 +107,17 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 .architecture-caption { position: absolute; bottom: 0; width: 100%; text-align: center; font-size: .875rem; color: #9fb9d8; }
 .services-section { background: linear-gradient(180deg, #0c1422, #080d17); }
 .services-section .service-note { max-width: none; color: #b4c3d7; border-top: 1px solid var(--line); padding-top: 1.5rem; font-size: 1rem; }
-@media (min-width: 801px) and (max-width: 1200px) {
-  .header-inner { width: calc(100% - 3rem); gap: 1.2rem; flex-wrap: wrap; padding-block: 1.2rem; }
-  .site-nav { order: 3; width: 100%; justify-content: center; gap: 2rem; }
-}
 @media (max-width: 1050px) {
-  .header-cta-desktop { display: none; }
-  .header-cta-compact { display: inline; }
   .hero-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 1.5rem; }
   .architecture-node { font-size: .75rem; }
   .architecture-node-icon { width: 50px; height: 50px; border-radius: 13px; }
 }
 @media (max-width: 800px) {
-  .site-nav { order: 3; }
-  .header-inner { column-gap: .75rem; }
-  .header-cta { margin-left: auto; padding: .75rem 1rem; }
   .hero-grid { grid-template-columns: 1fr; gap: 1rem; }
   .connected-graphic { max-width: 420px; }
   .architecture-node { font-size: .875rem; }
 }
 @media (max-width: 500px) {
-  .brand { font-size: 1.05rem; gap: .6rem; }
-  .brand-symbol { font-size: 2.8rem; }
-  .brand small { font-size: .7rem; }
-  .site-nav { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem 1rem; }
-  .site-nav a { padding-block: .6rem; }
-  .header-cta { font-size: .875rem; padding: .7rem .8rem; }
   .hero-grid { padding-block: 2.75rem 2rem; }
   .hero .eyebrow { font-size: .75rem; letter-spacing: .08em; }
   .connected-graphic { max-width: 360px; }
@@ -149,10 +134,44 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 
 /* Corporate About owns its section containers; existing routes keep their widths. */
 .site-main:has(> .corporate-about) { max-width: none; padding: 0; }
-/* Five navigation links need a separate row before the brand and CTA become crowded. */
-@media (min-width: 1201px) and (max-width: 1450px) {
-  .header-inner { flex-wrap: wrap; padding-block: 1.2rem; }
-  .site-nav { order: 3; width: 100%; justify-content: center; }
+/* Header. One row from 900 px (long CTA from 1100 px). Below 900 px the six links collapse into a menu.
+   The collapsed state only applies once SiteNav sets data-hydrated, so without JavaScript the links stay visible. */
+.site-nav a { white-space: nowrap; }
+.menu-button { display: none; width: 44px; height: 44px; padding: 0; align-items: center; justify-content: center; border: 1px solid #3c4a60; border-radius: 6px; background: #101a2a; color: #e6edf8; cursor: pointer; }
+.menu-button:hover { border-color: var(--accent); }
+.menu-button:focus-visible { outline: 3px solid #89c4ff; outline-offset: 3px; }
+.menu-button svg { width: 22px; height: 22px; }
+@media (min-width: 1100px) and (max-width: 1279px) {
+  .header-inner { width: calc(100% - 3rem); gap: 1rem; }
+  .site-nav { gap: 1.25rem; }
+}
+@media (max-width: 1099px) {
+  .header-cta-desktop { display: none; }
+  .header-cta-compact { display: inline; }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .header-inner { width: calc(100% - 2rem); gap: .75rem; }
+  .brand { font-size: 1rem; letter-spacing: .14em; gap: .6rem; }
+  .brand-symbol { font-size: 2.6rem; }
+  .brand small { font-size: .7rem; }
+  .site-nav { gap: .9rem; font-size: .875rem; }
+  .header-cta { padding: .65rem .9rem; font-size: .875rem; }
+}
+@media (max-width: 899px) {
+  .header-inner { width: calc(100% - 3rem); flex-wrap: wrap; justify-content: flex-start; gap: .75rem; padding-block: 1rem; }
+  .brand { order: 1; margin-right: auto; }
+  .header-cta { order: 2; }
+  .menu-button[data-hydrated] { order: 3; display: inline-flex; }
+  .site-nav { order: 4; flex: 1 0 100%; flex-direction: column; gap: 0; padding-bottom: .5rem; border-top: 1px solid var(--line); }
+  .site-nav a { padding: .85rem .25rem; }
+  .site-nav[data-hydrated]:not([data-open]) { display: none; }
+}
+@media (max-width: 500px) {
+  .header-inner { width: calc(100% - 2.5rem); gap: .5rem; }
+  .brand { font-size: .95rem; gap: .5rem; }
+  .brand-symbol { font-size: 2.4rem; }
+  .brand small { font-size: .7rem; letter-spacing: .16em; }
+  .header-cta { font-size: .875rem; padding: .65rem .75rem; }
 }
 
 /* Portfolio pages own their section backgrounds and inner containers. */

@@ -9,12 +9,12 @@ export function ServiceCard({ service }: { service: Service }) {
   return (
     <article className="service-card">
       <div className="service-icon"><ServiceIcon name={service.icon} /></div>
-      <h3>{service.name}</h3>
+      <h3>{service.spanishName}</h3>
       <p>{service.summary}</p>
       {detail ? (
-        <Link href={`/services/${service.slug}`} className="text-link" aria-label={`Explorar servicios de ${service.name}`}>Explorar servicios</Link>
+        <Link href={`/services/${service.slug}`} className="text-link" aria-label={`Explorar servicios de ${service.spanishName}`}>Explorar servicios</Link>
       ) : (
-        <a href={serviceInquiry(service.name)} className="text-link" aria-label={`Consultar solución: ${service.name}`}>Consultar solución</a>
+        <a href={serviceInquiry(service.spanishName)} className="text-link" aria-label={`Consultar solución: ${service.spanishName}`}>Consultar solución</a>
       )}
     </article>
   );

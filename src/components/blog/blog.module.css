@@ -118,6 +118,10 @@
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
+  .filters { flex-wrap: nowrap; overflow-x: auto; padding: 8px; margin-inline: -8px; scrollbar-width: thin; }
+  .filters button { flex: 0 0 auto; white-space: nowrap; }
+  /* 9rem per column (36rem for four): the table scrolls instead of squeezing its cells. */
+  .tableWrap table { min-width: calc(var(--table-columns, 3) * 9rem); }
   .indexTitle { font-size: clamp(2.1rem, 9vw, 2.6rem); }
   .articleTitle { font-size: clamp(2rem, 8vw, 2.6rem); }
   .articleLead { font-size: 1.1rem; }

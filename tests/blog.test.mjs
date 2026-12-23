@@ -35,7 +35,7 @@ function sourceLoader({ appConfig = resolveConfig(localReview), cwd = repoRoot, 
       if (name === "next/navigation") return { notFound() { throw notFoundError; }, usePathname: () => pathname };
       // The content loader resolves its directory from node:process; point it at the fixture root.
       if (name === "node:process") return { cwd: () => cwd, env: { NODE_ENV: "test" } };
-      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      if (name.endsWith(".css")) { const styles = new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "default" ? styles : String(key) }); return styles; }
       if (!name.startsWith("@/") && !name.startsWith(".")) return nodeRequire(name);
       const base = name.startsWith("@/") ? path.resolve(repoRoot, "src", name.slice(2)) : path.resolve(path.dirname(filename), name);
       const target = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
@@ -135,6 +135,22 @@ test("rendered HTML uses React elements, escapes text and secures external links
   assert.ok(!/href="\/services\/cybersecurity" rel=/.test(html));
   assert.ok(html.includes("&lt;sin-html&gt;"), "code content is escaped text");
   assert.ok(!html.includes("<sin-html>"));
+});
+
+test("each table has its own accessible name and a column count for its minimum width", () => {
+  const { MarkdownContent } = load("src/components/blog/MarkdownContent.tsx");
+  const render = document => renderToStaticMarkup(React.createElement(MarkdownContent, { document }));
+  const labels = html => [...html.matchAll(/aria-label="(Tabla[^"]*)"/g)].map(match => match[1]);
+  const post = parsePost({ name: "subset-completo.md", source: fixture }, "tests/fixtures/blog");
+  const fixtureHtml = render(post.document);
+  same(labels(fixtureHtml), ["Tabla: Un subtítulo"]);
+  assert.ok(fixtureHtml.includes("--table-columns:2"));
+  assert.ok(fixtureHtml.includes("<table>"), "the table element itself stays plain");
+  // Without a heading the name falls back to the table number.
+  same(labels(render(md("| a | b |\n| --- | --- |\n| c | d |\n\n| e | f | g |\n| --- | --- | --- |\n| h | i | j |"))), ["Tabla 1", "Tabla 2"]);
+  // Under a heading, h2 and h3 both name the table, and two tables never share a name.
+  same(labels(render(md("## Tema\n\n| a | b |\n| --- | --- |\n| c | d |\n\n| e | f |\n| --- | --- |\n| g | h |\n\n### Detalle\n\n| i | j |\n| --- | --- |\n| k | l |"))),
+    ["Tabla: Tema", "Tabla: Tema (2)", "Tabla: Detalle"]);
 });
 
 // ---------- Renderer: rejections ----------
@@ -274,7 +290,7 @@ test("category map covers every category with an existing service and a valid CT
     const category = blogCategories[id];
     const service = services.find(item => item.slug === category.serviceSlug);
     assert.ok(service?.published && service.detailPageEnabled, id);
-    assert.equal(category.serviceName, service.name);
+    assert.equal(category.serviceName, undefined, "the service name comes from services.ts, never a copy");
     assert.ok(category.ctaTitle.endsWith(category.ctaAccent) && category.ctaAccent.length < category.ctaTitle.length, id);
     assert.ok(!/\b(podés|tenés|querés|necesitás|contanos)\b/i.test(category.ctaTitle + category.ctaText), "CTA uses tuteo");
   }
@@ -548,6 +564,14 @@ test("header navigation adds Blog between Proyectos and Contacto with aria-curre
     assert.equal((html.match(/aria-current="page"/g) ?? []).length, current, pathname);
     if (current) assert.match(html, /<a href="\/blog" aria-current="page">Blog<\/a>/);
     assert.ok(html.indexOf(">Proyectos<") < html.indexOf(">Blog<") && html.indexOf(">Blog<") < html.indexOf(">Contacto<"));
+    // Server render: the six links are all there, and the menu button announces its state.
+    const nav = html.slice(html.indexOf('<nav '), html.indexOf("</nav>"));
+    assert.equal((nav.match(/<a /g) ?? []).length, 6, pathname);
+    assert.ok(nav.includes('id="site-navigation"'));
+    assert.ok(!nav.includes("data-hydrated") && !nav.includes("data-open"), "without JavaScript the links are never collapsed");
+    const button = html.slice(html.indexOf("<button "), html.indexOf("</button>"));
+    for (const fragment of ['type="button"', 'aria-expanded="false"', 'aria-controls="site-navigation"', 'aria-label="Abrir menú"']) assert.ok(button.includes(fragment), fragment);
+    assert.ok(!button.includes("data-hydrated"));
   }
 });
 

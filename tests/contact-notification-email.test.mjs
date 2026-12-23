@@ -75,7 +75,14 @@ test("unusable or oversized fields are rejected", () => {
 test("labels and field rules stay aligned with the contact form", () => {
   const { contactServiceOptions } = loadServer("src/lib/contact/navigation.ts");
   const { contactSchema, CONTACT_LIMITS } = loadServer("src/lib/contact/schema.ts");
-  assert.deepEqual(serviceLabels, Object.fromEntries(contactServiceOptions.map(option => [option.value, option.label])));
+  const { services } = loadServer("src/content/services.ts");
+  // The form shows Spanish names; this internal email keeps the English ones on purpose.
+  // Arrays from the loader come from another realm, so they are copied before comparing.
+  assert.deepEqual(Object.keys(serviceLabels).sort(), [...contactServiceOptions.map(option => option.value)].sort());
+  assert.deepEqual(serviceLabels, {
+    ...Object.fromEntries(services.filter(service => service.published).map(service => [service.slug, service.name])),
+    orientation: "Necesito orientación / No estoy seguro",
+  });
   const limits = { name: CONTACT_LIMITS.name, company: CONTACT_LIMITS.company, description: CONTACT_LIMITS.descriptionMax };
   for (const [field, max] of Object.entries(limits)) for (const size of [max, max + 1]) {
     const { name, email, company, service, description } = { ...stored, [field]: "𠮷".repeat(size) };

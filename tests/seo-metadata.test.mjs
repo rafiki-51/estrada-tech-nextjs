@@ -34,7 +34,7 @@ function sourceLoader(appConfig, projects = []) {
       if (name === "next/link") return { default: function LinkStub({ children, ...props }) { return React.createElement("a", props, children); } };
       if (name === "next/image") return { default: function ImageStub(props) { return React.createElement("img", props); } };
       if (name === "next/navigation") return { notFound() { throw notFoundError; }, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
-      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      if (name.endsWith(".css")) { const styles = new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "default" ? styles : String(key) }); return styles; }
       if (!name.startsWith("@/") && !name.startsWith(".")) return nodeRequire(name);
       const base = name.startsWith("@/") ? path.resolve(repoRoot, "src", name.slice(2)) : path.resolve(path.dirname(filename), name);
       const target = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());

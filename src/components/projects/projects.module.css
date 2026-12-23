@@ -93,8 +93,8 @@
  .shell { width: calc(100% - 2.5rem); }
  .grid, .gallery { grid-template-columns: 1fr; }
  .card h3 { overflow-wrap: normal; }
- .filters { flex-direction: column; }
- .filters button { width: 100%; }
+ .filters { flex-wrap: nowrap; overflow-x: auto; padding: 8px; margin-inline: -8px; scrollbar-width: thin; }
+ .filters button { flex: 0 0 auto; white-space: nowrap; }
  .contact { padding: 1.5rem; }
  .contact a, .hero :global(.button-row) a { width: 100%; }
 }

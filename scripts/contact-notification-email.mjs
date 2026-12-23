@@ -11,7 +11,9 @@ export const recipient = "rafael.estrada@estradatechsolutions.com";
 // Only DEV is approved to send. Any other environment fails instead of guessing.
 const subjectPrefixes = { dev: "[DEV]" };
 
-// Must match contactServiceOptions (src/lib/contact/navigation.ts).
+// The keys must match the service slugs of contactServiceOptions (src/lib/contact/navigation.ts)
+// plus "orientation"; tests/contact.test.mjs checks it. The English labels are intentional:
+// this internal email is not shown to visitors, who see the Spanish names on the site.
 export const serviceLabels = {
   "software-engineering": "Software Engineering",
   "cloud-solutions": "Cloud Solutions",

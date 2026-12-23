@@ -4,7 +4,7 @@ import type { ContactContext, ContactSource } from "@/types/contact";
 export const ORIENTATION_SERVICE = "orientation";
 export const contactServiceOptions = [
   ...services.filter(service => service.published).sort((a, b) => a.order - b.order)
-    .map(service => ({ value: service.slug, label: service.name })),
+    .map(service => ({ value: service.slug, label: service.spanishName })),
   { value: ORIENTATION_SERVICE, label: "Necesito orientación / No estoy seguro" },
 ] as const;
 

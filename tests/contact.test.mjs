@@ -8,6 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { resolveConfig } from "../scripts/app-config.mjs";
+import { serviceLabels } from "../scripts/contact-notification-email.mjs";
 import { localReview, localPublic, production } from "./config-fixtures.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
@@ -27,7 +28,7 @@ function sourceLoader({ env = localReview, react = React, query = "", browser = 
       if (name === "react") return react;
       if (name === "next/link") return function LinkStub({ children, ...props }) { return React.createElement("a", props, children); };
       if (name === "next/navigation") return { useSearchParams: () => new URLSearchParams(query) };
-      if (name.endsWith(".css")) return new Proxy({}, { get: (_, key) => key === "__esModule" ? false : String(key) });
+      if (name.endsWith(".css")) { const styles = new Proxy({}, { get: (_, key) => key === "__esModule" ? false : key === "default" ? styles : String(key) }); return styles; }
       if (!name.startsWith("@/") && !name.startsWith(".")) return nodeRequire(name);
       const base = name.startsWith("@/") ? path.resolve("src", name.slice(2)) : path.resolve(path.dirname(filename), name);
       const target = [base, `${base}.ts`, `${base}.tsx`].find(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile());
@@ -58,10 +59,21 @@ const { parseContactContext, contactHref, contactServiceOptions } = load("src/li
 test("contact schema accepts Unicode and every authorized service, including orientation", () => {
   assert.equal(contactServiceOptions.length, 7);
   assert.equal(contactServiceOptions.map(option => option.label).join("|"),
-    "Software Engineering|Cloud Solutions|AI & Automation|Cybersecurity|Digital Transformation|Technology Consulting|Necesito orientación / No estoy seguro");
+    "Desarrollo de software|Soluciones cloud|IA y automatización|Ciberseguridad|Transformación digital|Consultoría tecnológica|Necesito orientación / No estoy seguro");
+  // The value sent and validated stays the slug; only the visible label is Spanish.
+  assert.equal(contactServiceOptions.map(option => option.value).join("|"),
+    "software-engineering|cloud-solutions|ai-automation|cybersecurity|digital-transformation|technology-consulting|orientation");
   for (const option of contactServiceOptions) assert.ok(contactSchema.safeParse({ ...valid, service: option.value }).success);
   assert.ok(contactSchema.safeParse({ ...valid, company: "" }).success);
   assert.equal(contactSchema.parse({ ...valid, name: "  María 李  " }).name, "María 李");
+});
+
+test("the internal notification labels are keyed exactly by the service slugs plus orientation", () => {
+  const { services } = load("src/content/services.ts");
+  // Arrays built inside the vm have another Array prototype: copy them into this realm before comparing.
+  const expected = [...services.filter(service => service.published).map(service => service.slug), "orientation"].sort();
+  assert.deepEqual([...Object.keys(serviceLabels)].sort(), [...expected]);
+  assert.deepEqual([...Object.keys(serviceLabels)].sort(), [...contactServiceOptions.map(option => option.value)].sort());
 });
 
 test("contact schema enforces required fields and exact Unicode length boundaries", () => {
@@ -133,6 +145,16 @@ test("SSR review has no native submission mechanism, even before hydration or wi
   assert.ok(html.includes("datos ficticios"));
   assert.ok(html.includes("no envían datos"));
   assert.ok(!/revisión local|emulador/i.test(html));
+});
+
+test("the form lists the services by their Spanish names, with the slug as the option value", () => {
+  const { ContactForm } = load("src/components/contact/ContactForm.tsx");
+  const { services } = load("src/content/services.ts");
+  const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} })).replace(/&amp;/g, "&");
+  for (const service of services) {
+    assert.ok(html.includes(`<option value="${service.slug}">${service.spanishName}</option>`), service.slug);
+    assert.ok(!html.includes(service.name), `English name "${service.name}" is visible in the form`);
+  }
 });
 
 test("consent notice shows its version and a safe policy link outside the checkbox label", () => {
