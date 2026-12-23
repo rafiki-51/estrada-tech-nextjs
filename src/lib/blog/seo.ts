@@ -6,7 +6,7 @@ import { blogAuthor } from "./format";
 import type { BlogPostSummary } from "./posts";
 
 const siteName = "Estrada Engineering";
-export const blogIndexTitle = "Blog";
+export const blogIndexTitle = "Blog de tecnología para empresas";
 export const blogIndexDescription = "Ideas sobre identidad y accesos, seguridad en la nube, IA y automatización para tomar decisiones tecnológicas con más claridad.";
 
 export const blogPostPath = (slug: string) => `/blog/${slug}`;
@@ -24,18 +24,20 @@ export function blogIndexMetadata({ siteUrl, alternates }: UrlHelpers): Metadata
 }
 
 export function blogPostMetadata(post: BlogPostSummary, { siteUrl, alternates }: UrlHelpers): Metadata {
-  const fullTitle = `${post.title} | ${siteName}`;
+  // Articles use an absolute <title> (no site suffix). seoTitle, when present, replaces the
+  // title in <title>, og:title and twitter:title only; h1, listing and JSON-LD keep `title`.
+  const metaTitle = post.seoTitle ?? post.title;
   const path = blogPostPath(post.slug);
   return {
-    title: { absolute: fullTitle }, description: post.description, alternates: alternates(path),
+    title: { absolute: metaTitle }, description: post.description, alternates: alternates(path),
     // Drafts are never indexable, whatever the environment policy (defense in depth).
     ...(post.status === "draft" ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
-      type: "article", title: fullTitle, description: post.description, url: siteUrl(path), siteName, locale: "es_CR",
+      type: "article", title: metaTitle, description: post.description, url: siteUrl(path), siteName, locale: "es_CR",
       publishedTime: post.publishedAt, modifiedTime: modifiedAt(post), section: blogCategories[post.category].label, authors: [blogAuthor],
       images: [{ ...socialImage(siteUrl), type: "image/png" }],
     },
-    twitter: { card: "summary_large_image", title: fullTitle, description: post.description, images: [socialImage(siteUrl)] },
+    twitter: { card: "summary_large_image", title: metaTitle, description: post.description, images: [socialImage(siteUrl)] },
   };
 }
 

@@ -1,5 +1,5 @@
 @import "tailwindcss";
-:root { color-scheme: dark; --canvas: #080d17; --line: #233047; --muted: #a6b4c9; --accent: #6aafff; }
+:root { color-scheme: dark; --canvas: #080d17; --line: #233047; --muted: #a6b4c9; --accent: #6aafff; --button-primary: #1e66d6; --button-primary-border: #3277e4; --button-primary-hover: #195fcb; --button-primary-active: #1555b8; }
 html { scroll-behavior: smooth; scroll-padding-top: 2rem; }
 body { margin: 0; background: var(--canvas); color: #f2f5fc; font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
 a { transition: color .18s, background .18s, border-color .18s; }
@@ -19,8 +19,10 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 .site-nav { display: flex; gap: 2rem; font-size: 1rem; color: #bfcbdd; }
 .site-nav a:hover, .site-footer a:hover { color: var(--accent); }
 .button { display: inline-flex; align-items: center; justify-content: center; padding: 1rem 1.4rem; border: 1px solid transparent; border-radius: 6px; font-weight: 600; font-size: .95rem; text-align: center; }
-.button-primary { background: #2673e8; color: white; border-color: #3984f5; box-shadow: 0 6px 25px #0062ff18; }
-.button-primary:hover { background: #195fcb; }
+/* White text on every state: base 5.35:1, hover 5.93:1, active 6.95:1 (WCAG AA needs 4.5:1). */
+.button-primary { background: var(--button-primary); color: white; border-color: var(--button-primary-border); box-shadow: 0 6px 25px #0062ff18; }
+.button-primary:hover { background: var(--button-primary-hover); }
+.button-primary:active { background: var(--button-primary-active); }
 .button-secondary { border-color: #3c4a60; background: #101a2a; }
 .button-secondary:hover { border-color: var(--accent); background: #17243a; }
 .header-cta { padding: .75rem 1.1rem; }
@@ -93,8 +95,6 @@ a:focus-visible { outline: 3px solid #89c4ff; outline-offset: 6px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* Phase 1: connected architecture and commercial entry points. */
-.hero .button-primary, .site-header .button-primary { background: #246fe0; }
-.hero .button-primary:hover, .site-header .button-primary:hover { background: #195fcb; }
 .header-cta { flex-shrink: 0; }
 .header-cta-compact { display: none; }
 .hero-copy { position: relative; z-index: 1; }

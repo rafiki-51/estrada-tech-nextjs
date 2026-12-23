@@ -16,6 +16,7 @@ export type BlogPost = BlogFrontmatter & {
 export type BlogPostSummary = {
   slug: string;
   title: string;
+  seoTitle?: string;
   description: string;
   category: BlogCategoryId;
   publishedAt: string;
@@ -91,7 +92,7 @@ export function assertInternalBlogLinks(posts: readonly BlogPost[], profile: str
 
 export function toSummary(post: BlogPost): BlogPostSummary {
   return {
-    slug: post.slug, title: post.title, description: post.description, category: post.category,
+    slug: post.slug, title: post.title, ...(post.seoTitle ? { seoTitle: post.seoTitle } : {}), description: post.description, category: post.category,
     publishedAt: post.publishedAt, ...(post.updatedAt ? { updatedAt: post.updatedAt } : {}),
     status: post.status, readingMinutes: post.readingMinutes,
   };

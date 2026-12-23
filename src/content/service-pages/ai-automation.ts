@@ -46,5 +46,5 @@ export const aiAutomation: ServicePageContent = {
     { title: "Entrega", description: "Documentar, transferir conocimiento y acordar monitoreo y condiciones de operación.", icon: "delivery" },
   ],
   contact: { title: "¿Qué proceso podría mejorar con inteligencia artificial y automatización?", description: "Conversemos sobre tu operación, la información disponible y las tareas que querés mejorar para definir un alcance claro.", actionLabel: "Hablemos de tu proyecto" },
-  seo: { title: "Inteligencia artificial y automatización empresarial", description: "Asistentes empresariales, procesamiento de documentos, bases de conocimiento e integración de IA para apoyar los procesos de tu empresa." },
+  seo: { title: "IA y automatización para empresas", description: "Asistentes empresariales, procesamiento de documentos, bases de conocimiento e integración de IA para apoyar los procesos de tu empresa." },
 };

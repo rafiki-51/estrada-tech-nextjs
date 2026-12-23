@@ -16,6 +16,8 @@ const isoDate = z.string().refine(isValidIsoDate, "debe ser una fecha válida YY
 
 export const blogFrontmatterSchema = z.strictObject({
   title: z.string().trim().min(1, "no puede estar vacío"),
+  // Optional shorter title for <title>, og:title and twitter:title.
+  seoTitle: z.string().trim().min(1, "no puede estar vacío").max(60, "debe tener como máximo 60 caracteres").optional(),
   description: z.string().trim().min(50, "debe tener al menos 50 caracteres").max(200, "debe tener como máximo 200 caracteres"),
   abstractEn: z.string().trim().min(1, "no puede estar vacío"),
   category: z.enum(blogCategoryIds, { error: `debe ser una de: ${blogCategoryIds.join(", ")}` }),

@@ -1,5 +1,6 @@
 ---
 title: ¿Qué es IAM? Identidades, accesos y privilegios en tu empresa
+seoTitle: ¿Qué es IAM? Identidades, accesos y privilegios
 description: Qué es IAM y cómo te ayuda a controlar quién entra, a qué accede y qué puede hacer cada identidad en los sistemas de tu empresa.
 abstractEn: IAM (Identity and Access Management) decides who can sign in to your systems, what they can reach and what they can do there. We explain digital identities, phishing-resistant MFA, roles and least privilege, the Joiner-Mover-Leaver lifecycle and what IAM looks like in Google Cloud, with five practical steps to get started.
 category: identidad-accesos

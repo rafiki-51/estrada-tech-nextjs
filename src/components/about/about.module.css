@@ -7,8 +7,6 @@
 .page h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.4; }
 .page p { color: #c0cee0; font-size: 1rem; line-height: 1.8; }
 .page :global(.eyebrow) { color: #83baff; font-size: .875rem; }
-.page :global(.button-primary) { background: #246fe0; }
-.page :global(.button-primary:hover) { background: #195fcb; }
 .hero { padding-block: 72px; background: #0e1929; border-bottom: 1px solid #2b3d56; }
 .page .lead { font-size: 1.2rem; max-width: 48rem; margin-top: 1.6rem; }
 .who, .approach { display: grid; grid-template-columns: 1fr 1.2fr; gap: 4rem; }

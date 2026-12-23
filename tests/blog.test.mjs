@@ -222,6 +222,12 @@ test("invalid frontmatter fails the build naming the file and the field", () => 
     assert.throws(() => parsePost({ name: "malo.md", source: frontmatter(overrides) }), error => error.name === "BlogContentError" && error.message.includes("src/content/blog/malo.md") && pattern.test(error.message), JSON.stringify(overrides));
   }
   assert.throws(() => parsePost({ name: "x.md", source: frontmatter({}, "title: Repetido\n") }), /campo "title" duplicado/);
+  // seoTitle is optional, non-empty and at most 60 characters (fail-closed, naming file and field).
+  assert.equal(parsePost({ name: "x.md", source: frontmatter() }).seoTitle, undefined);
+  assert.equal(parsePost({ name: "x.md", source: frontmatter({ seoTitle: "A".repeat(60) }) }).seoTitle, "A".repeat(60));
+  for (const seoTitle of ["A".repeat(61), ""]) {
+    assert.throws(() => parsePost({ name: "seo.md", source: frontmatter({ seoTitle }) }), error => error.name === "BlogContentError" && error.message.includes("src/content/blog/seo.md") && error.message.includes('campo "seoTitle"'));
+  }
   assert.throws(() => parsePost({ name: "x.md", source: frontmatter({}, "tags:\n  - nested\n") }), /clave: valor/);
   assert.throws(() => parsePost({ name: "x.md", source: "Sin frontmatter" }), /falta el frontmatter/);
   assert.throws(() => parsePost({ name: "x.md", source: "---\ntitle: x\n" }), /no se cierra/);
@@ -435,21 +441,27 @@ const summary = { slug: "guia", title: "Guía: IAM", description: "Descripción"
 
 test("article and listing metadata include title, canonical, Open Graph article and Twitter", () => {
   const metadata = plain(seo.blogPostMetadata({ ...summary, updatedAt: "2026-06-01" }, { siteUrl, alternates }));
-  same(metadata.title, { absolute: "Guía: IAM | Estrada Engineering" });
+  same(metadata.title, { absolute: "Guía: IAM" });
   assert.equal(metadata.description, "Descripción");
   assert.equal(metadata.alternates.canonical, "https://estradatechsolutions.com/blog/guia");
   same(metadata.openGraph, {
-    type: "article", title: "Guía: IAM | Estrada Engineering", description: "Descripción", url: "https://estradatechsolutions.com/blog/guia",
+    type: "article", title: "Guía: IAM", description: "Descripción", url: "https://estradatechsolutions.com/blog/guia",
     siteName: "Estrada Engineering", locale: "es_CR", publishedTime: "2026-05-01", modifiedTime: "2026-06-01", section: "Identidad y accesos", authors: ["Estrada Engineering"],
     images: [{ url: "https://estradatechsolutions.com/opengraph-image.png", width: 1200, height: 630, alt: "Estrada Engineering: ingeniería aplicada a los retos de tu negocio", type: "image/png" }],
   });
   assert.equal(metadata.twitter.card, "summary_large_image");
   same(metadata.twitter.images, [{ url: "https://estradatechsolutions.com/opengraph-image.png", width: 1200, height: 630, alt: "Estrada Engineering: ingeniería aplicada a los retos de tu negocio" }]);
   assert.equal(metadata.robots, undefined);
+  // seoTitle replaces the title only in <title>, og:title and twitter:title.
+  const seoMeta = plain(seo.blogPostMetadata({ ...summary, seoTitle: "Guía corta de IAM" }, { siteUrl, alternates }));
+  same(seoMeta.title, { absolute: "Guía corta de IAM" });
+  assert.equal(seoMeta.openGraph.title, "Guía corta de IAM");
+  assert.equal(seoMeta.twitter.title, "Guía corta de IAM");
+  assert.equal(plain(seo.blogPostingJsonLd({ ...summary, seoTitle: "Guía corta de IAM" }, siteUrl)).headline, "Guía: IAM");
   assert.equal(plain(seo.blogPostMetadata(summary, { siteUrl, alternates })).openGraph.modifiedTime, "2026-05-01");
   same(plain(seo.blogPostMetadata({ ...summary, status: "draft" }, { siteUrl, alternates })).robots, { index: false, follow: false });
   const index = plain(seo.blogIndexMetadata({ siteUrl, alternates }));
-  same(index.title, { absolute: "Blog | Estrada Engineering" });
+  same(index.title, { absolute: "Blog de tecnología para empresas | Estrada Engineering" });
   assert.equal(index.alternates.canonical, "https://estradatechsolutions.com/blog");
   assert.ok(index.description.length >= 50);
 });

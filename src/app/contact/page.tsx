@@ -7,13 +7,13 @@ import { ContactNextSteps } from "@/components/contact/ContactNextSteps";
 import { isContactReviewAvailable } from "@/lib/contact/availability";
 import styles from "@/components/contact/contact.module.css";
 
-const title = "Contacto";
-const description = "Conversemos sobre las necesidades tecnológicas de tu empresa. Contactá a Estrada Engineering por correo corporativo o LinkedIn.";
+const title = "Contacto: hablemos de tu proyecto";
+const description = "Cuéntanos qué necesita tu empresa. Contacta a Estrada Engineering por correo corporativo o LinkedIn y definamos el siguiente paso.";
 const url = siteUrl("/contact");
 export const metadata: Metadata = {
   title, description, alternates: pageAlternates("/contact"),
-  openGraph: { title: "Contacto | Estrada Engineering", description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website", images: openGraphImages },
-  twitter: { card: "summary_large_image", title: "Contacto | Estrada Engineering", description, images: twitterImages },
+  openGraph: { title: `${title} | Estrada Engineering`, description, url, siteName: "Estrada Engineering", locale: "es_CR", type: "website", images: openGraphImages },
+  twitter: { card: "summary_large_image", title: `${title} | Estrada Engineering`, description, images: twitterImages },
 };
 
 export default async function ContactPage() {

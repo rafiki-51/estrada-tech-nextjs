@@ -87,10 +87,9 @@ test("every representative route emits an absolute og:image and a large Twitter 
     assertSocialTags(await load("src/app/services/[slug]/page.tsx").generateMetadata({ params: Promise.resolve({ slug: "cloud-solutions" }) }), config.origin, `${label} /services`);
     assertSocialTags(load("src/app/blog/page.tsx").generateMetadata(), config.origin, `${label} /blog`);
   }
-  // The home page defines no openGraph/twitter, so it inherits the layout's complete set.
+  // The home page defines its own openGraph/twitter (same text as the page) and keeps the shared image.
   const home = sourceLoader(resolveConfig(production))("src/app/page.tsx").metadata;
-  assert.equal(home.openGraph, undefined);
-  assert.equal(home.twitter, undefined);
+  assertSocialTags(home, resolveConfig(production).origin, "production /");
   // Draft-only routes are exercised in REVIEW, where they exist.
   const review = sourceLoader(resolveConfig(localReview));
   assertSocialTags(await review("src/app/blog/[slug]/page.tsx").generateMetadata({ params: Promise.resolve({ slug: "iam-explicado-simple" }) }), resolveConfig(localReview).origin, "review article");

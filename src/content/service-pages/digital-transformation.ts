@@ -46,5 +46,5 @@ export const digitalTransformation: ServicePageContent = {
     { title: "Entrega", description: "Documentar, capacitar y acordar acompañamiento durante la adopción, revisando avances y necesidades de ajuste.", icon: "delivery" },
   ],
   contact: { title: "¿Qué parte de tu operación necesita evolucionar?", description: "Conversemos sobre cómo trabaja tu empresa y qué procesos querés mejorar para definir un siguiente paso concreto.", actionLabel: "Hablemos de tu proyecto" },
-  seo: { title: "Transformación digital para empresas y pymes", description: "Digitalización de procesos, integración de información, indicadores de negocio y adopción tecnológica para modernizar la operación de empresas y pymes." },
+  seo: { title: "Transformación digital para empresas", description: "Digitalización de procesos, integración de información, indicadores de negocio y adopción tecnológica para modernizar la operación de empresas y pymes." },
 };

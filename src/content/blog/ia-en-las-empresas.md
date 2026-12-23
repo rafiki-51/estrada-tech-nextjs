@@ -1,5 +1,6 @@
 ---
 title: Inteligencia artificial en las empresas: de la experimentación al valor real
+seoTitle: IA en las empresas: de la experimentación al valor real
 description: Por qué contratar una herramienta de IA no basta y cómo integrarla en los procesos de tu empresa de forma útil, segura y medible.
 abstractEn: Most organizations already use AI, but far fewer report measurable business results. We explain the difference between experimenting with AI and implementing it, the engineering work of integrating it with applications, data and processes, practical examples for small and large companies, and how to keep it secure, supervised and measurable.
 category: ia-automatizacion

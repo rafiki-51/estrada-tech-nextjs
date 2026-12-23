@@ -46,5 +46,5 @@ export const cybersecurity: ServicePageContent = {
     { title: "Entrega", description: "Documentar resultados, priorizar mejoras y transferir conocimiento, acordando conservación y entrega o eliminación de evidencias según el alcance.", icon: "delivery" },
   ],
   contact: { title: "¿Qué necesita proteger y fortalecer tu empresa?", description: "Conversemos sobre tus identidades, sistemas y prioridades para definir una ruta de trabajo con alcance claro.", actionLabel: "Hablemos de tu proyecto" },
-  seo: { title: "Ciberseguridad empresarial, IAM y Cloud Security", description: "Identidades, protección cloud, claves criptográficas, certificados digitales y evaluación de riesgos para fortalecer la seguridad de tu empresa." },
+  seo: { title: "Ciberseguridad, IAM y seguridad cloud", description: "Identidades, protección cloud, claves criptográficas, certificados digitales y evaluación de riesgos para fortalecer la seguridad de tu empresa." },
 };

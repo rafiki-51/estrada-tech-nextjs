@@ -6,8 +6,6 @@
 .page h3 { font-weight: 600; font-size: 1.2rem; line-height: 1.4; }
 .page p, .page dd { color: #c0cee0; font-size: 1rem; line-height: 1.75; }
 .page :global(.eyebrow) { color: #83baff; }
-.page :global(.button-primary) { background: #246fe0; }
-.page :global(.button-primary:hover) { background: #195fcb; }
 .hero { padding-block: 28px 60px; background: radial-gradient(ellipse at 95% 40%, #13365c60, transparent 60%); border-bottom: 1px solid #233047; }
 .breadcrumb ol { display: flex; flex-wrap: wrap; gap: .65rem; color: #b6c6dc; font-size: .875rem; }
 .breadcrumb li + li::before { content: "/"; margin-right: .65rem; color: #6e87a8; }
