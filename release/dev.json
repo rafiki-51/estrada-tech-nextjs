@@ -1,11 +1,16 @@
 {
     "schemaVersion":  1,
     "kind":  "existing-approved",
-    "image":  "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a",
-    "decisionReference":  "Explicit owner acceptance on 2026-12-20 after Trivy scan review; authenticated DEV/REVIEW with fictitious data only; production prohibited; no automatic extension; reevaluation required before any use of real data",
-    "sourceRevision":  "c02dc7d96cc661ac59d3b705314710d61c6a914d",
+    "image":  "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684",
+    "decisionReference":  "Explicit owner acceptance on 2026-12-23T17:45:00-06:00 after Trivy 0.77.0 scan review (database 2026-12-23T19:14:37.767191551Z) of manifest sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684; authenticated DEV/REVIEW with fictitious data only; production prohibited; no automatic extension; reevaluation required before any use of real data; CVE-2026-146838 (glibc libc6/libc-bin 2.36-9+deb12u15) recorded as HIGH after the 2026-12-23 database reclassification with Red Hat/Alma/Rocky data (CVSS 7.4), same package and version; CVE-2026-137201 (semver 6.3.1, MEDIUM) accepted as a development dependency present in the image only as package.json with no runtime use, under mandatory remediation: update the lockfile to semver 6.3.2 in the next dependency change and always before any production use",
+    "sourceRevision":  "e94f55360cfd6f9c58566482251e078a834795ac",
+    "supersedes":  {
+                       "manifestDigest":  "sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a",
+                       "releaseCommit":  "a53bb3d",
+                       "expiresAt":  "2027-02-15T00:00:00-06:00"
+                   },
     "riskAcceptance":  {
-                           "manifestDigest":  "sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a",
+                           "manifestDigest":  "sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684",
                            "cves":  [
                                         "CVE-2026-91094",
                                         "CVE-2026-41992",
@@ -14,6 +19,7 @@
                                         "CVE-2025-69720",
                                         "CVE-2026-9538",
                                         "CVE-2023-45853",
+                                        "CVE-2026-137201",
                                         "CVE-2026-121757",
                                         "CVE-2026-124024",
                                         "CVE-2026-145112",
@@ -37,7 +43,7 @@
                                         "CVE-2026-89092",
                                         "CVE-2026-95818"
                                     ],
-                           "glibcScope":  "All 22 MEDIUM glibc (libc6/libc-bin) 2.36-9+deb12u15 CVEs reported by the recorded scan, each listed in cves, plus the 9 LOW glibc CVEs from the same scan, accepted through this scope without individual listing",
+                           "glibcScope":  "All 22 glibc (libc6/libc-bin) 2.36-9+deb12u15 CVEs reported above LOW by the recorded scan (21 MEDIUM plus CVE-2026-146838 HIGH after the 2026-12-23 database reclassification), each listed in cves, plus the 9 LOW glibc CVEs from the same scan, accepted through this scope without individual listing",
                            "falsePositives":  [
                                         "CVE-2023-45853"
                                     ],
@@ -46,7 +52,7 @@
                                         "CVE-2026-150246"
                                     ],
                            "scanner":  "Trivy 0.77.0",
-                           "scannerDatabase":  "2026-12-20T13:09:48Z",
+                           "scannerDatabase":  "2026-12-23T19:14:37.767191551Z",
                            "environment":  "dev",
                            "profile":  "review",
                            "reevaluateBeforeCloudIntake":  true,

@@ -11,9 +11,9 @@ variable "image" {
 
 locals {
   release_record = jsondecode(file("${path.module}/../../../release/dev.json"))
-  # Manual owner-approved baseline (owner acceptance 2026-12-20). Rotating this
+  # Manual owner-approved baseline (owner acceptance 2026-12-23, digest 16b01ec8...). Rotating this
   # exact digest requires explicit approval; CI candidate verification is unchanged.
-  existing_image = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a"
+  existing_image = "us-east1-docker.pkg.dev/estrada-engineering-dev/estrada-engineering/estrada-engineering@sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684"
   # No path supplied by the candidate is read. Online verification is performed
   # by the trusted promotion tool BEFORE a plan, never in a provisioner.
   promotion_snapshot = try(jsondecode(file("${path.module}/.promotion/verified.json")), null)
