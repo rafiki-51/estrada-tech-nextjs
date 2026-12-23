@@ -5,11 +5,11 @@ import type { ContactErrors, ContactField } from "@/types/contact";
 export const CONTACT_LIMITS = { name: 120, email: 254, company: 160, descriptionMin: 20, descriptionMax: 4000 } as const;
 
 // Text and version travel together: the form sends the version of the text it shows.
-// review-v4 covers this notice and the /privacy draft. Any change to either
+// review-v5 covers this notice and the /privacy draft. Any change to either
 // requires a new version and fingerprint (tests/privacy.test.mjs), after archiving
 // the superseded text in docs/privacy-history.
 export const PRIVACY_NOTICE = {
-  version: "review-v4",
+  version: "review-v5",
   title: "Aviso de consentimiento de prueba",
   help: "El aviso definitivo, la aprobación legal y la eliminación automática de datos están pendientes. Esta aceptación es únicamente de prueba y no constituye un consentimiento comercial definitivo.",
   link: "Consultar el borrador de la política de privacidad",

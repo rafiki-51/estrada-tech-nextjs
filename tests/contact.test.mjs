@@ -138,7 +138,7 @@ test("SSR review has no native submission mechanism, even before hydration or wi
 test("consent notice shows its version and a safe policy link outside the checkbox label", () => {
   const { ContactForm } = load("src/components/contact/ContactForm.tsx");
   const html = renderToStaticMarkup(React.createElement(ContactForm, { context: {} }));
-  assert.equal(PRIVACY_NOTICE.version, "review-v4");
+  assert.equal(PRIVACY_NOTICE.version, "review-v5");
   for (const text of Object.values(PRIVACY_NOTICE)) assert.ok(html.includes(text), text);
   const link = /<a\b[^>]*href="\/privacy"[^>]*>([^<]*)<\/a>/.exec(html.replaceAll("<!-- -->", ""));
   assert.ok(link[0].includes('target="_blank"') && link[0].includes('rel="noopener noreferrer"'));
@@ -149,7 +149,7 @@ test("consent notice shows its version and a safe policy link outside the checkb
 });
 
 test("privacy version format is bounded but recognizes earlier review versions", () => {
-  for (const version of ["review-v1", "review-v2", "review-v3", "review-v4"]) assert.ok(privacyVersionSchema.safeParse(version).success);
+  for (const version of ["review-v1", "review-v2", "review-v3", "review-v4", "review-v5"]) assert.ok(privacyVersionSchema.safeParse(version).success);
   for (const version of [undefined, null, 2, "", "review-v0", "review-v2\n", " review-v2", "review-v99999", "commercial-v1", "REVIEW-V2", ["review-v2"]]) {
     assert.equal(privacyVersionSchema.safeParse(version).success, false, String(version));
   }
@@ -233,7 +233,7 @@ async function submitWith(status, body) {
 test("the form submits the version it displayed, never a server-provided one, mode or date", async () => {
   const { requests } = await submitWith(409, { error: "idempotency_conflict" });
   const body = JSON.parse(requests[0].body);
-  assert.equal(body.privacyVersion, "review-v4");
+  assert.equal(body.privacyVersion, "review-v5");
   assert.deepEqual(Object.keys(body).sort(), ["privacyVersion", "values"]);
 });
 

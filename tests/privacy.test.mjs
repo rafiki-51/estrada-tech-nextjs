@@ -76,7 +76,7 @@ test("REVIEW renders the complete, non-indexable draft and its footer link", asy
     const anchors = [...html.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
     assert.equal(anchors.length, 12);
     for (const anchor of anchors) assert.ok(ids.includes(anchor), anchor);
-    for (const text of ["Borrador no vigente", "Versión 1.2 — Borrador", "Sin fecha de entrada en vigor", "review-v4", "la eliminación automática no está activada", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
+    for (const text of ["Borrador no vigente", "Versión 1.3 — Borrador", "Sin fecha de entrada en vigor", "review-v5", "la eliminación automática no está activada", "mailto:privacy@estradatechsolutions.com"]) assert.ok(html.includes(text), text);
     assert.ok(footer(load).includes('href="/privacy"'));
   }
 });
@@ -119,6 +119,7 @@ const fingerprints = {
   "review-v2": "5271edf636fdef8b32bef598e47451161d0abe89673a356a051881561f2c51e8",
   "review-v3": "7195fb4a415111a0566f2c6a3e4048180379c303814b0230b5f75c6471e2fc78",
   "review-v4": "dc4d51750d2bd05f93c3ad22aa43cf8628724538f5bfdd91a51e6f7e09995a90",
+  "review-v5": "5ed8c0b535f80190c08355f89ece5aa42c2e85331dc16f3e0df16a190a836e6f",
 };
 const fingerprint = (notice, policy) => createHash("sha256").update(JSON.stringify({ notice, policy })).digest("hex");
 test("notice and policy text match the fingerprint recorded for their version", async () => {
@@ -143,7 +144,7 @@ test("the policy describes the commercial notice without asserting unverified pr
 test("every superseded version keeps an unaltered archive of its notice and policy", () => {
   const current = sourceLoader(resolveConfig(localReview))("src/lib/contact/schema.ts").PRIVACY_NOTICE.version;
   const superseded = Object.keys(fingerprints).filter(version => version !== current);
-  for (const version of ["review-v2", "review-v3"]) assert.ok(superseded.includes(version), version);
+  for (const version of ["review-v2", "review-v3", "review-v4"]) assert.ok(superseded.includes(version), version);
   for (const version of superseded) {
     const { notice, policy } = JSON.parse(fs.readFileSync(`docs/privacy-history/${version}.json`, "utf8"));
     assert.equal(notice.version, version);

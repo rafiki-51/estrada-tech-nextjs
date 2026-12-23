@@ -38,7 +38,7 @@ const sections: readonly PrivacySection[] = [
         "Historial de gestión de la solicitud: operaciones realizadas, sus fechas, quién las realizó y motivos codificados.",
         "Identificadores técnicos seudonimizados para prevenir abusos y duplicados. El identificador para prevenir abusos se deriva de la dirección IP mediante una función criptográfica con clave.",
       ] },
-      { kind: "text", text: "Cuando nos escribís por correo u otro canal comercial, recibimos los datos de contacto y el contenido que decidás incluir." },
+      { kind: "text", text: "Cuando nos escribes por correo u otro canal comercial, recibimos los datos de contacto y el contenido que decidas incluir." },
       { kind: "text", text: "No solicitamos datos sensibles, información financiera, contraseñas, credenciales, información confidencial ni documentos de identificación. Te pedimos no incluirlos en el formulario ni en tus mensajes: la descripción puede formar parte de un aviso interno por correo." },
     ],
   },
@@ -54,8 +54,8 @@ const sections: readonly PrivacySection[] = [
     id: "consentimiento", title: "Consentimiento",
     blocks: [
       { kind: "text", text: "El envío del formulario requiere tu aceptación expresa. Con la solicitud se registran la fecha de aceptación y la versión del aviso o de la política correspondiente. Esa constancia no se modifica durante la gestión de la solicitud." },
-      { kind: "text", text: "Podés revocar tu consentimiento por medio del correo de privacidad. La revocación no tiene efectos retroactivos y puede impedir que continuemos atendiendo una consulta o negociación." },
-      { kind: "text", text: "La empresa es un dato opcional. Si no proporcionás los datos obligatorios o no aceptás su tratamiento, no podremos recibir la solicitud mediante el formulario." },
+      { kind: "text", text: "Puedes revocar tu consentimiento por medio del correo de privacidad. La revocación no tiene efectos retroactivos y puede impedir que continuemos atendiendo una consulta o negociación." },
+      { kind: "text", text: "La empresa es un dato opcional. Si no proporcionas los datos obligatorios o no aceptas su tratamiento, no podremos recibir la solicitud mediante el formulario." },
       { kind: "current", text: "La casilla del formulario de revisión registra el identificador que vincula su aviso con este borrador. Esa aceptación es únicamente de prueba y no constituye un consentimiento comercial definitivo." },
     ],
   },
@@ -116,11 +116,11 @@ const sections: readonly PrivacySection[] = [
   {
     id: "derechos", title: "Derechos de los titulares",
     blocks: [
-      { kind: "text", text: "Según la legislación aplicable, podés solicitar:" },
+      { kind: "text", text: "Según la legislación aplicable, puedes solicitar:" },
       { kind: "list", items: ["Acceso a tus datos e información sobre su tratamiento.", "Rectificación o actualización.", "Supresión.", "Revocación del consentimiento."] },
       { kind: "email", label: "Las solicitudes son gratuitas y se presentan por medio de" },
       { kind: "text", text: "Para proteger tus datos, podremos verificar tu identidad de forma proporcional a la solicitud. Las solicitudes se atenderán dentro de los plazos legales." },
-      { kind: "text", text: "También podés acudir a la Agencia de Protección de Datos de los Habitantes (PRODHAB), autoridad costarricense en esta materia." },
+      { kind: "text", text: "También puedes acudir a la Agencia de Protección de Datos de los Habitantes (PRODHAB), autoridad costarricense en esta materia." },
       { kind: "planned", text: "El procedimiento administrativo para recibir, verificar y responder estas solicitudes está pendiente de implementación." },
     ],
   },
@@ -148,7 +148,7 @@ const sections: readonly PrivacySection[] = [
 ];
 
 export const privacyPolicy = {
-  version: "Versión 1.2 — Borrador",
+  version: "Versión 1.3 — Borrador",
   noticeVersion: PRIVACY_NOTICE.version,
   email: "privacy@estradatechsolutions.com",
   intro: "Cómo prevé Estrada Engineering recopilar, utilizar y proteger la información personal de quienes se comunican con nosotros.",

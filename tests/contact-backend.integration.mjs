@@ -267,7 +267,7 @@ test("outdated versions create nothing and spend no new-request quota; stored on
   assert.equal((await db.doc(`contactLimits/new-15m-v1-${origin}`).get()).data().times.length, 1);
 });
 
-for (const version of ["review-v1", "review-v2", "review-v3"]) test(`a historical ${version} record is recognized through its original hash and never rewritten`, async () => {
+for (const version of ["review-v1", "review-v2", "review-v3", "review-v4"]) test(`a historical ${version} record is recognized through its original hash and never rewritten`, async () => {
   const origin = randomUUID(), key = randomUUID(), now = Date.now();
   const id = createHash("sha256").update(`contact-idempotency-v1:${key}`).digest("hex");
   // Formula used before versions were submitted by the form; do not derive it from the store.
@@ -289,12 +289,13 @@ test("handler rejects missing, malformed or outdated versions and client-control
     { values: { ...valid, mode: "commercial" }, privacyVersion },
   ];
   for (const body of bodies) assert.equal((await handler.receiveContact(req(body), app, env)).status, 422, JSON.stringify(Object.keys(body)));
-  for (const version of ["review-v1", "review-v2", "review-v3"]) {
+  const outdatedVersions = ["review-v1", "review-v2", "review-v3", "review-v4"];
+  for (const version of outdatedVersions) {
     const outdated = await handler.receiveContact(req({ values: valid, privacyVersion: version }), app, env);
     assert.equal(outdated.status, 409);
     assert.deepEqual(await outdated.json(), { error: "privacy_version_outdated" });
   }
-  assert.equal((await attempts.get()).data().times.length, before + bodies.length + 3);
+  assert.equal((await attempts.get()).data().times.length, before + bodies.length + outdatedVersions.length);
 });
 
 test("hydrated form stores through its real handler, blocks double click and retries with the same key", async () => {
