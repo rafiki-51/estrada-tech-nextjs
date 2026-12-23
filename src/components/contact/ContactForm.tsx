@@ -76,14 +76,14 @@ export function ContactForm({ context }: { context: ContactContext }) {
           // Never resend or adopt the new version here: it was not shown to this person.
           idempotencyKey.current = null;
           setValues(previous => ({ ...previous, consent: false }));
-          setDelivery("El aviso de privacidad cambió y esta consulta no se almacenó. Copiá y conservá el texto de tu consulta: al recargar se borran los campos. Después revisá la política actualizada y recargá la página para volver a aceptar.");
+          setDelivery("El aviso de privacidad cambió y esta consulta no se almacenó. Copia y conserva el texto de tu consulta: al recargar se borran los campos. Después revisa la política actualizada y recarga la página para volver a aceptar.");
           setState("failed");
         } else {
-          setDelivery(response.status === 429 ? "Límite de pruebas alcanzado. Esperá antes de reintentar; no cambies los datos para reintentar esta consulta." : response.status === 409 ? "La clave de esta prueba está vencida o corresponde a otros datos. Revisá la consulta antes de iniciar otra." : "No se confirmó el almacenamiento. Podés reintentar sin modificar los datos.");
+          setDelivery(response.status === 429 ? "Límite de pruebas alcanzado. Espera antes de reintentar; no cambies los datos para reintentar esta consulta." : response.status === 409 ? "La clave de esta prueba está vencida o corresponde a otros datos. Revisa la consulta antes de iniciar otra." : "No se confirmó el almacenamiento. Puedes reintentar sin modificar los datos.");
           setState("failed");
         }
       } catch {
-        setDelivery("No se confirmó el almacenamiento. Reintentá sin modificar los datos para evitar duplicados.");
+        setDelivery("No se confirmó el almacenamiento. Reintenta sin modificar los datos para evitar duplicados.");
         setState("failed");
       } finally { inFlight.current = false; }
     }
@@ -94,22 +94,22 @@ export function ContactForm({ context }: { context: ContactContext }) {
   }
 
   return <section className={styles.formPanel} role="form" aria-labelledby="contact-form-title" aria-describedby="contact-review-notice">
-    <p className="eyebrow">AMBIENTE DE REVISIÓN</p><h2 id="contact-form-title">Contanos qué necesitás resolver.</h2>
-    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usá exclusivamente datos ficticios: se almacenan en un ambiente de pruebas. Pueden generar un aviso interno por correo." : "Formulario en revisión. Usá exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
+    <p className="eyebrow">AMBIENTE DE REVISIÓN</p><h2 id="contact-form-title">Cuéntanos qué necesitas resolver.</h2>
+    <p id="contact-review-notice" className={styles.reviewNotice}>{receiving ? "Formulario de prueba. Usa exclusivamente datos ficticios: se almacenan en un ambiente de pruebas. Pueden generar un aviso interno por correo." : "Formulario en revisión. Usa exclusivamente datos ficticios. Recepción deshabilitada: nada se envía ni se almacena."}</p>
     {context.source && <p className={styles.note}>Origen de navegación: {sourceLabels[context.source]}.</p>}
     <p className={styles.note}>Los campos marcados con * son obligatorios para validar esta revisión.</p>
     <div ref={summary} tabIndex={-1} className={styles.errorSummary} hidden={state !== "invalid"}>
-      <h3>Revisá los campos indicados</h3><ul>{Object.entries(errors).filter(([, message]) => message).map(([field, message]) => <li key={field}><a href={`#contact-${field}`}>{fieldLabels[field as ContactField]}: {message}</a></li>)}</ul>
+      <h3>Revisa los campos indicados</h3><ul>{Object.entries(errors).filter(([, message]) => message).map(([field, message]) => <li key={field}><a href={`#contact-${field}`}>{fieldLabels[field as ContactField]}: {message}</a></li>)}</ul>
     </div>
     {/* Only the hydrated handler can submit; no native GET can put PII in URLs. */}
     <fieldset className={styles.fields} disabled={state === "sending" || state === "stored"}><legend className={styles.srOnly}>Datos ficticios de la consulta</legend>
       <div className={styles.field}><label htmlFor="contact-name">Nombre *</label>
         <input id="contact-name" type="text" autoComplete="off" required value={values.name} onChange={event => update("name", event.target.value)} aria-invalid={!!errors.name} aria-describedby={fieldHelp("name", "contact-name-help")} />
-        <span id="contact-name-help" className={styles.help}>Hasta 120 caracteres. Utilizá un nombre ficticio.</span>{errors.name && <p id="contact-name-error" className={styles.error}>{errors.name}</p>}
+        <span id="contact-name-help" className={styles.help}>Hasta 120 caracteres. Utiliza un nombre ficticio.</span>{errors.name && <p id="contact-name-error" className={styles.error}>{errors.name}</p>}
       </div>
       <div className={styles.field}><label htmlFor="contact-email">Correo electrónico *</label>
         <input id="contact-email" type="email" autoComplete="off" required value={values.email} onChange={event => update("email", event.target.value)} aria-invalid={!!errors.email} aria-describedby={fieldHelp("email", "contact-email-help")} />
-        <span id="contact-email-help" className={styles.help}>Usá un correo de ejemplo, como persona@example.com.</span>{errors.email && <p id="contact-email-error" className={styles.error}>{errors.email}</p>}
+        <span id="contact-email-help" className={styles.help}>Usa un correo de ejemplo, como persona@example.com.</span>{errors.email && <p id="contact-email-error" className={styles.error}>{errors.email}</p>}
       </div>
       <div className={`${styles.field} ${styles.fullWidth}`}><label htmlFor="contact-company">Empresa u organización <span>(opcional)</span></label>
         <input id="contact-company" type="text" autoComplete="off" value={values.company} onChange={event => update("company", event.target.value)} aria-invalid={!!errors.company} aria-describedby={fieldHelp("company", "contact-company-help")} />
@@ -117,7 +117,7 @@ export function ContactForm({ context }: { context: ContactContext }) {
       </div>
       <div className={`${styles.field} ${styles.fullWidth}`}><label htmlFor="contact-service">Servicio de interés *</label>
         <select id="contact-service" required value={values.service} onChange={event => update("service", event.target.value)} aria-invalid={!!errors.service} aria-describedby={fieldHelp("service")}>
-          <option value="">Seleccioná una opción</option>{contactServiceOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+          <option value="">Selecciona una opción</option>{contactServiceOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>{errors.service && <p id="contact-service-error" className={styles.error}>{errors.service}</p>}
       </div>
       <div className={`${styles.field} ${styles.fullWidth}`}><label htmlFor="contact-description">Descripción de la necesidad o proyecto *</label>
@@ -135,6 +135,6 @@ export function ContactForm({ context }: { context: ContactContext }) {
     </fieldset>
     <button type="button" onClick={validate} disabled={state === "sending" || state === "stored"} className="button button-primary">{state === "sending" ? "Guardando prueba…" : receiving ? "Guardar consulta de prueba" : "Validar campos"}</button>
     <p ref={status} tabIndex={-1} role="status" aria-live="polite" className={styles.localStatus}>{delivery || (state === "validated-locally" ? "Los campos son válidos para esta revisión. Los datos no fueron enviados ni almacenados." : receiving ? "Recepción de pruebas habilitada." : "Validación en el navegador únicamente. No se envían solicitudes.")}</p>
-    <noscript><p>La validación requiere JavaScript. Los campos no envían datos. Para contactar, utilizá los canales directos.</p></noscript>
+    <noscript><p>La validación requiere JavaScript. Los campos no envían datos. Para contactar, utiliza los canales directos.</p></noscript>
   </section>;
 }

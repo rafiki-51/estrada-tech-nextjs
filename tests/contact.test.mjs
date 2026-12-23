@@ -268,7 +268,7 @@ test("an outdated version clears consent, keeps the text and never resends", asy
   assert.equal(requests.length, 1);
   assert.equal(byId(tree, "contact-consent").props.checked, false);
   assert.equal(byId(tree, "contact-description").props.value, valid.description);
-  for (const text of ["no se almacenó", "conservá el texto", "política actualizada", "recargá la página"]) assert.ok(message.includes(text), text);
+  for (const text of ["no se almacenó", "conserva el texto", "política actualizada", "recarga la página"]) assert.ok(message.includes(text), text);
   // Without a new acceptance, another click stops at local validation.
   await elements(tree, element => element.type === "button")[0].props.onClick();
   assert.equal(requests.length, 1);

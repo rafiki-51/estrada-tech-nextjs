@@ -45,6 +45,6 @@ export const softwareEngineering: ServicePageContent = {
     { icon: "build", title: "Implementación", description: "Desarrollar por avances revisables y contrastar la solución con el uso esperado." },
     { icon: "delivery", title: "Entrega", description: "Preparar la puesta en marcha, documentar y acordar los siguientes pasos." },
   ],
-  contact: { actionLabel: "Hablemos de tu proyecto", title: "¿Qué proceso o sistema necesitás mejorar?", description: "Contanos el contexto de tu empresa y lo que querés resolver. El primer paso es definir juntos el problema y el alcance." },
+  contact: { actionLabel: "Hablemos de tu proyecto", title: "¿Qué proceso o sistema necesitas mejorar?", description: "Cuéntanos el contexto de tu empresa y lo que quieres resolver. El primer paso es definir juntos el problema y el alcance." },
   seo: { title: "Desarrollo de software empresarial", description: "Software a la medida, aplicaciones web y móviles, comercio electrónico, plataformas SaaS e integraciones para los procesos de tu empresa." },
 };

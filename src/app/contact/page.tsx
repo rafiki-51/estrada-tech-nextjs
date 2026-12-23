@@ -21,12 +21,12 @@ export default async function ContactPage() {
   let formReview = null;
   if (localReview) {
     const { ContactFormEntry } = await import("@/components/contact/ContactFormEntry");
-    formReview = <Suspense fallback={<p className={styles.reviewNotice}>Preparando el formulario de revisión. Usá exclusivamente datos ficticios.</p>}><ContactFormEntry /></Suspense>;
+    formReview = <Suspense fallback={<p className={styles.reviewNotice}>Preparando el formulario de revisión. Usa exclusivamente datos ficticios.</p>}><ContactFormEntry /></Suspense>;
   }
   return <div className={styles.page}>
     <ContactHero />
     {localReview ? <div className={styles.layout}>{formReview}<ContactChannels /></div> : <div className={styles.publicChannels}>
-      <p className={styles.publicIntro}>Para iniciar una conversación, escribinos por los canales de contacto directo.</p><ContactChannels />
+      <p className={styles.publicIntro}>Para iniciar una conversación, escríbenos por los canales de contacto directo.</p><ContactChannels />
     </div>}
     <ContactNextSteps localReview={localReview} />
   </div>;

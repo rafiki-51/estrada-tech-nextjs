@@ -23,14 +23,14 @@ const length = (value: string) => Array.from(value).length;
 
 // Reusable in a future server boundary; client validation is not a security control.
 export const contactSchema = z.strictObject({
-  name: z.string().trim().min(1, "Indicá tu nombre.").refine(value => length(value) <= CONTACT_LIMITS.name, "El nombre admite hasta 120 caracteres."),
-  email: z.string().trim().min(1, "Indicá tu correo electrónico.").max(CONTACT_LIMITS.email, "El correo admite hasta 254 caracteres.").email("Revisá el formato del correo electrónico."),
+  name: z.string().trim().min(1, "Indica tu nombre.").refine(value => length(value) <= CONTACT_LIMITS.name, "El nombre admite hasta 120 caracteres."),
+  email: z.string().trim().min(1, "Indica tu correo electrónico.").max(CONTACT_LIMITS.email, "El correo admite hasta 254 caracteres.").email("Revisa el formato del correo electrónico."),
   company: z.string().trim().refine(value => length(value) <= CONTACT_LIMITS.company, "La empresa admite hasta 160 caracteres."),
-  service: z.string().refine(isContactService, "Seleccioná un servicio o la opción de orientación."),
+  service: z.string().refine(isContactService, "Selecciona un servicio o la opción de orientación."),
   description: z.string().trim()
-    .refine(value => length(value) >= CONTACT_LIMITS.descriptionMin, "Describí la necesidad con al menos 20 caracteres.")
+    .refine(value => length(value) >= CONTACT_LIMITS.descriptionMin, "Describe tu necesidad con al menos 20 caracteres.")
     .refine(value => length(value) <= CONTACT_LIMITS.descriptionMax, "La descripción admite hasta 4.000 caracteres."),
-  consent: z.literal(true, { error: "Marcá la autorización de prueba para continuar." }),
+  consent: z.literal(true, { error: "Marca la autorización de prueba para continuar." }),
 });
 
 const fields: readonly ContactField[] = ["name", "email", "company", "service", "description", "consent"];

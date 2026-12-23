@@ -6,7 +6,7 @@ export function ContactNextSteps({ localReview }: { localReview: boolean }) {
     ["Contexto", "La atención comenzará por revisar la necesidad y el alcance planteados."],
     ["Conversación", "El seguimiento permitirá aclarar detalles y evaluar un posible siguiente paso."],
   ] : [
-    ["Escribinos", "Utilizá el correo corporativo o LinkedIn y compartí el contexto general de tu necesidad."],
+    ["Escríbenos", "Utiliza el correo corporativo o LinkedIn y comparte el contexto general de tu necesidad."],
     ["Revisemos el contexto", "La conversación comienza por comprender el problema y sus prioridades."],
     ["Definamos el siguiente paso", "Evaluemos si podemos ayudarte y qué alcance tendría continuar."],
   ];
