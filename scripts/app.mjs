@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { spawn, execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { resolveConfig, assertCoherent } from "./app-config.mjs";
 import { validateArtifact, createReady } from "./artifact-validation.mjs";
 import { verifyContext } from "./container-context.mjs";
+import { assertPublicationInventory, loadCandidates, publishedProjects, readPublishedContext } from "./project-content.mjs";
 
 const require = createRequire(import.meta.url);
 const { loadEnvConfig } = require("@next/env");
@@ -93,16 +93,13 @@ try {
     removeGenerated(generated);
     removeGenerated(output);
     fs.mkdirSync(generated);
-    let projects = [];
-    if (config.profile === "review") {
-      const ts = require("typescript");
-      const source = ts.transpileModule(fs.readFileSync("src/content/project-candidates.ts", "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-      const record = { exports: {} };
-      vm.runInNewContext(source, { exports: record.exports, module: record, require: name => { if (name !== "server-only") throw new Error("Importación editorial no autorizada"); return {}; } });
-      projects = JSON.parse(JSON.stringify(record.exports.projectCandidates)).filter(project => project.selection !== "excluded");
-      if (projects.length !== 9 || projects.some(project => project.publication !== "draft")) throw new Error("Inventario de revisión distinto del autorizado");
-    }
-    // No public projects are editorially approved. Public builds do not even read the private inventory.
+    // REVIEW receives the whole inventory; PUBLIC receives only the records whose
+    // "published" state matches the approved list. The cross-check fails closed.
+    let projects;
+    if (config.profile === "review") projects = assertPublicationInventory(loadCandidates(root));
+    // The PUBLIC container context never contains the inventory, only its derived published subset.
+    else if (context) projects = readPublishedContext(root);
+    else projects = publishedProjects(loadCandidates(root));
     let revision = "unknown";
     if (context) revision = context.provenance.baseCommit;
     else try { revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { /* source archives need not include .git */ }

@@ -4,7 +4,22 @@ import assert from "node:assert/strict";
 import { spawn, fork } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { candidates, archivedProjectText, assertPublicText, inspectArtifact } from "../scripts/inspect-artifact.mjs";
+import { candidates, draftCandidates, publishedCandidates, archivedProjectText, assertPublicText, inspectArtifact } from "../scripts/inspect-artifact.mjs";
+
+const published = publishedCandidates();
+const drafts = draftCandidates();
+assert.equal(published.length, 4);
+assert.equal(drafts.length, 5);
+const featuredSlug = "estrada-engineering";
+const featured = published.find(project => project.slug === featuredSlug);
+assert.ok(featured, "Estrada debe estar publicado");
+// Text between two markers of the served HTML; fails if either marker is missing.
+function between(text, start, end, label) {
+  const from = text.indexOf(start);
+  const to = text.indexOf(end, from + start.length);
+  assert.ok(from >= 0 && to > from, `Sección no encontrada: ${label}`);
+  return text.slice(from, to);
+}
 
 const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1" };
 for (const key of ["APP_ENV", "APP_BUILD_PROFILE", "APP_ORIGIN", "NODE_ENV", "VERCEL", "VERCEL_ENV", "VERCEL_URL"]) delete env[key];
@@ -74,9 +89,34 @@ async function serve(profile, overrides = {}) {
     const flight = await rsc.text();
     if (profile === "public") assertPublicText(flight, "Flight /projects");
     else assert.ok(flight.includes("RafaPet"));
+    // REVIEW serves the nine records; PUBLIC serves the approved ones and answers 404 for drafts
+    // without exposing any draft text.
     for (const project of candidates()) {
       const response = await fetch(`${base}/projects/${project.slug}`);
-      assert.equal(response.status, profile === "review" ? 200 : 404, project.slug);
+      const text = await response.text();
+      const isPublished = published.some(item => item.slug === project.slug);
+      assert.equal(response.status, profile === "review" || isPublished ? 200 : 404, project.slug);
+      if (profile === "public") assertPublicText(text, `/projects/${project.slug}`);
+      if (profile === "public" && isPublished) assert.ok(text.includes(project.summary), `${project.slug}: resumen publicado`);
+    }
+    // Featured projects: only Estrada in PUBLIC, on the home page and on /projects.
+    const home = await (await fetch(`${base}/`)).text();
+    const portfolio = await (await fetch(`${base}/projects`)).text();
+    const featuredBlock = between(portfolio, 'id="featured-projects-title"', 'id="catalogo"', "Proyectos destacados");
+    const catalog = portfolio.slice(portfolio.indexOf('id="catalogo"'));
+    if (profile === "public") {
+      for (const project of published) {
+        const isFeatured = project.slug === featuredSlug;
+        assert.equal(home.includes(project.summary), isFeatured, `portada: ${project.slug}`);
+        assert.equal(featuredBlock.includes(project.summary), isFeatured, `destacados de /projects: ${project.slug}`);
+        assert.ok(catalog.includes(project.summary), `catálogo de /projects: ${project.slug}`);
+      }
+    } else {
+      const rafapet = candidates().find(project => project.slug === "rafapet");
+      for (const text of [home, featuredBlock]) {
+        assert.ok(text.includes(featured.summary) && text.includes(rafapet.summary), "destacados de REVIEW");
+        assert.ok(text.indexOf(featured.summary) < text.indexOf(rafapet.summary), "Estrada precede a RafaPet");
+      }
     }
     // Archived projects with an approved legacy redirect answer 308 -> /projects in every profile;
     // neither that response nor its destination may contain their own texts.
@@ -103,13 +143,22 @@ async function serve(profile, overrides = {}) {
     const contactStatus = await fetch(`${base}/api/contact`);
     assert.equal(contactStatus.status, profile === "review" ? 503 : 404, "/api/contact");
     assert.deepEqual(await contactStatus.json(), { enabled: false });
-    for (const route of ["/projects/amipet", "/projects/event-management-platform"]) {
+    // Old project URLs: destination derived from the approved list (rafapet is not approved).
+    for (const [route, destination] of [["/projects/amipet", "/projects"], ["/projects/event-management-platform", "/projects/invitaciones-digitales"]]) {
       const redirect = await fetch(`${base}${route}`, { redirect: "manual" });
-      assert.equal(redirect.status, 308);
-      assert.equal((await fetch(new URL(redirect.headers.get("location"), base))).status, profile === "review" ? 200 : 404);
+      assert.equal(redirect.status, 308, route);
+      const location = new URL(redirect.headers.get("location"), base);
+      assert.equal(location.origin, new URL(base).origin, route);
+      assert.equal(`${location.pathname}${location.search}${location.hash}`, destination, route);
+      const target = await fetch(location);
+      assert.equal(target.status, 200, `destino de ${route}`);
+      if (profile === "public") assertPublicText(await target.text(), `destino de ${route}`);
     }
+    // Drafts never reach the sitemap; published projects appear only where it is indexable (PRD PUBLIC).
+    const indexable = overrides.APP_ENV === "prd" || overrides.VERCEL_ENV === "production";
     const xml = await (await fetch(`${base}/sitemap.xml`)).text();
-    for (const project of candidates()) assert.ok(!xml.includes(`/projects/${project.slug}`));
+    for (const project of drafts) assert.ok(!xml.includes(`/projects/${project.slug}`), `borrador en sitemap: ${project.slug}`);
+    for (const project of published) assert.equal(xml.includes(`/projects/${project.slug}</loc>`), profile === "public" && indexable, `sitemap: ${project.slug}`);
     assert.ok(!xml.includes("/blog/iam-explicado-simple"), "draft article in sitemap");
     const robots = await (await fetch(`${base}/robots.txt`)).text();
     assert.match(robots, overrides.APP_ENV === "prd" || overrides.VERCEL_ENV === "production" ? /Allow: \// : /Disallow: \//);

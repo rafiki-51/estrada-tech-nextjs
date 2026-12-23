@@ -3,6 +3,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { sha256 } from "./artifact-validation.mjs";
 import { resolveConfig, assertCoherent } from "./app-config.mjs";
+import { candidatesFile, publishedContextFile } from "./project-content.mjs";
 
 // Explicit audited snapshot: adding a source/resource requires review of this list.
 export const commonFiles = Object.freeze([
@@ -26,6 +27,7 @@ export const commonFiles = Object.freeze([
   "scripts/container-context.mjs",
   "scripts/container-entrypoint.mjs",
   "scripts/inspect-runtime-artifact.mjs",
+  "scripts/project-content.mjs",
   "src/app/about/page.tsx",
   "src/app/api/contact/route.ts",
   "src/app/blog/[slug]/page.tsx",
@@ -111,6 +113,7 @@ export const commonFiles = Object.freeze([
   "src/content/founder-profile.ts",
   "src/content/privacy.ts",
   "src/content/project-categories.ts",
+  "src/content/project-publication.mjs",
   "src/content/service-pages/ai-automation.ts",
   "src/content/service-pages/cloud-solutions.ts",
   "src/content/service-pages/cybersecurity.ts",
@@ -159,9 +162,16 @@ export const commonFiles = Object.freeze([
 ]);
 export const contextOwner = "estrada-engineering-container-context-v1";
 
+// REVIEW carries the editorial inventory; PUBLIC carries only its derived published subset.
 export function allowedFiles(profile) {
   if (!["public", "review"].includes(profile)) throw new Error("Perfil de contexto inválido");
-  return [...commonFiles, ...(profile === "review" ? ["src/content/project-candidates.ts"] : [])].sort();
+  return [...commonFiles, profile === "review" ? candidatesFile : publishedContextFile].sort();
+}
+
+// Repository file a context entry comes from. The derived PUBLIC file has no copy in the
+// repository: its freshness is tied to the inventory it is generated from.
+export function sourcePath(relative) {
+  return relative === publishedContextFile ? candidatesFile : relative;
 }
 
 export function safeFile(root, relative) {

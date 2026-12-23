@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import React from "react";
 import ts from "typescript";
 import { resolveConfig } from "../scripts/app-config.mjs";
+import { assertPublicationInventory, draftProjects, loadCandidates, publishedProjects } from "../scripts/project-content.mjs";
 import { localReview, production } from "./config-fixtures.mjs";
 
 const nodeRequire = createRequire(import.meta.url);
@@ -16,7 +17,8 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const suffix = " | Estrada Engineering";
 
 // Loads the real TypeScript sources in an isolated context (same approach as privacy.test.mjs).
-function sourceLoader(appConfig) {
+// @build/content receives what app.mjs writes for the profile: the published subset in PUBLIC.
+function sourceLoader(appConfig, projects = []) {
   const cache = new Map();
   function load(filename) {
     if (cache.has(filename)) return cache.get(filename).exports;
@@ -28,7 +30,7 @@ function sourceLoader(appConfig) {
     function requireSource(name) {
       if (name === "server-only") return {};
       if (name === "@/lib/app-config") return { appConfig };
-      if (name === "@build/content") return { projects: [] };
+      if (name === "@build/content") return { projects };
       if (name === "next/link") return { default: function LinkStub({ children, ...props }) { return React.createElement("a", props, children); } };
       if (name === "next/image") return { default: function ImageStub(props) { return React.createElement("img", props); } };
       if (name === "next/navigation") return { notFound() { throw notFoundError; }, usePathname: () => "/", useSearchParams: () => new URLSearchParams() };
@@ -46,8 +48,9 @@ function sourceLoader(appConfig) {
 }
 
 
-const publicLoad = sourceLoader(resolveConfig(production));
-const reviewLoad = sourceLoader(resolveConfig(localReview));
+const inventory = loadCandidates(repoRoot);
+const publicLoad = sourceLoader(resolveConfig(production), publishedProjects(inventory));
+const reviewLoad = sourceLoader(resolveConfig(localReview), assertPublicationInventory(inventory));
 
 // Final <title> as the browser sees it: root layout template "%s | Estrada Engineering" applies to plain strings only.
 const finalTitle = title => (typeof title === "string" ? `${title}${suffix}` : title.absolute);
@@ -88,6 +91,10 @@ test("approved titles and descriptions are exact", async () => {
   assert.equal(routes["/"].description, "Ingeniería de software, cloud, inteligencia artificial y ciberseguridad para resolver los retos tecnológicos de tu empresa.");
   assert.equal(routes["/about"].description, "Conoce el propósito, los valores y el enfoque de Estrada Engineering: ingeniería integral de software, cloud, IA y seguridad.");
   assert.equal(routes["/contact"].description, "Cuéntanos qué necesita tu empresa. Contacta a Estrada Engineering por correo corporativo o LinkedIn y definamos el siguiente paso.");
+  const portfolio = "Explora proyectos propios, académicos y laboratorios técnicos de Estrada Engineering en infraestructura cloud, seguridad, datos y desarrollo de software.";
+  assert.equal(routes["/projects"].description, portfolio);
+  assert.ok(portfolio.length <= 155, `/projects description mide ${portfolio.length}`);
+  assert.doesNotMatch(portfolio, /sistemas de gestión|sistemas empresariales/i);
 });
 
 test("every PUBLIC route title is at most 60 characters, suffix included", async () => {
@@ -99,6 +106,36 @@ test("every PUBLIC route title is at most 60 characters, suffix included", async
   for (const { name, title, seoTitle } of articleTitles()) {
     const effective = seoTitle ?? title;
     assert.ok(effective.length <= 60, `${name}: "${effective}" mide ${effective.length}`);
+  }
+});
+
+test("published project pages use their own SEO title (60 characters at most, suffix included) and description", async () => {
+  const page = publicLoad("src/app/projects/[slug]/page.tsx");
+  const published = publishedProjects(inventory);
+  assert.equal(published.length, 4);
+  assert.deepEqual(plain(page.generateStaticParams()).map(param => param.slug).sort(), published.map(project => project.slug).sort());
+  const expected = {
+    "estrada-engineering": "Estrada Engineering: seguridad e infraestructura cloud",
+    "containerized-applications-lab": `Laboratorio de Docker y Kubernetes${suffix}`,
+    "integracion-analisis-datos": `Integración de datos con Oracle${suffix}`,
+    "invitaciones-digitales": `Invitaciones digitales y asistencia${suffix}`,
+  };
+  for (const project of published) {
+    assert.ok(project.seo?.title && project.seo?.description, `${project.slug}: seo.title y seo.description`);
+    const metadata = await page.generateMetadata({ params: Promise.resolve({ slug: project.slug }) });
+    const title = finalTitle(metadata.title);
+    assert.equal(title, expected[project.slug]);
+    assert.ok(title.length <= 60, `${project.slug}: "${title}" mide ${title.length}`);
+    assert.equal(metadata.description, project.seo.description);
+    for (const key of ["openGraph", "twitter"]) {
+      assert.equal(socialTitle(metadata, key), title, `${project.slug}: ${key}.title`);
+      assert.equal(plain(metadata[key]).description, project.seo.description, `${project.slug}: ${key}.description`);
+    }
+    for (const text of strings(plain(metadata))) assert.doesNotMatch(text, voseoPattern, `${project.slug}: "${text}"`);
+  }
+  // Drafts have no PUBLIC page, so they have no PUBLIC metadata either.
+  for (const project of draftProjects(inventory)) {
+    await assert.rejects(page.generateMetadata({ params: Promise.resolve({ slug: project.slug }) }), error => error === notFoundError, project.slug);
   }
 });
 

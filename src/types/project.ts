@@ -21,7 +21,7 @@ export type ProjectDetails = {
 };
 export type ProjectDiagramData = {
   id: string;
-  kind: "functional" | "logical" | "network" | "dimensional" | "build" | "kubernetes";
+  kind: "functional" | "logical" | "network" | "dimensional" | "build" | "deployment" | "kubernetes";
   title: string;
   description: string;
   width: number;
@@ -51,5 +51,5 @@ export type Project = {
   details?: ProjectDetails;
   seo?: { title?: string; description?: string };
 };
-export type ProjectCardData = Pick<Project, "id" | "slug" | "name" | "categoryId" | "area" | "summary" | "nature" | "maturity" | "visual" | "subtitle" | "capabilities" | "statusDescription">;
+export type ProjectCardData = Pick<Project, "id" | "slug" | "name" | "categoryId" | "area" | "summary" | "nature" | "maturity" | "visual" | "capabilities" | "statusDescription">;
 export type ProjectCategory = { id: ProjectCategoryId; name: string; description: string };

@@ -1,7 +1,7 @@
 ﻿import type { Metadata } from "next";
 import { PortfolioPage } from "@/components/projects/PortfolioPage";
 import { openGraphImages, pageAlternates, siteUrl, twitterImages } from "@/lib/site-metadata";
-const description = "Aplicaciones, plataformas digitales, sistemas de gestión y laboratorios de ingeniería del portafolio de Estrada Engineering.";
+const description = "Explora proyectos propios, académicos y laboratorios técnicos de Estrada Engineering en infraestructura cloud, seguridad, datos y desarrollo de software.";
 export const metadata: Metadata = {
   title: "Portafolio de proyectos",
   description,

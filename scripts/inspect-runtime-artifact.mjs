@@ -3,6 +3,8 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "./artifact-validation.mjs";
+import { expectedCandidates } from "./project-content.mjs";
+import { approvedPublishedSlugs } from "../src/content/project-publication.mjs";
 
 export function walkFiles(directory) {
   if (!fs.existsSync(directory)) return [];
@@ -31,7 +33,8 @@ export function inspectRuntimeArtifact(root = process.cwd(), { standalone = fals
   }
   const prerender = JSON.parse(fs.readFileSync(path.join(output, "prerender-manifest.json"), "utf8"));
   const detailRoutes = Object.keys(prerender.routes).filter(route => route.startsWith("/projects/"));
-  assert.equal(detailRoutes.length, manifest.profile === "review" ? 9 : 0);
+  if (manifest.profile === "review") assert.equal(detailRoutes.length, expectedCandidates);
+  else assert.deepEqual([...detailRoutes].sort(), approvedPublishedSlugs.map(slug => `/projects/${slug}`).sort(), "Rutas de proyecto públicas distintas de la lista aprobada");
   const rootTraces = fs.readdirSync(output).filter(name => name.endsWith(".nft.json"));
   for (const name of rootTraces) {
     for (const target of JSON.parse(fs.readFileSync(path.join(output, name), "utf8")).files) {

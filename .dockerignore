@@ -21,6 +21,7 @@
 !scripts/container-build.mjs
 !scripts/container-entrypoint.mjs
 !scripts/inspect-runtime-artifact.mjs
+!scripts/project-content.mjs
 !tests/
 !tests/container-runtime.test.mjs
 src/content/project-candidates.ts

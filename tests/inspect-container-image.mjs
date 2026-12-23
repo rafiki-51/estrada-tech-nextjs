@@ -4,7 +4,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
 import { sha256 } from "../scripts/artifact-validation.mjs";
-import { forbiddenText, candidates } from "../scripts/inspect-artifact.mjs";
+import { forbiddenText, candidates, publishedCandidates } from "../scripts/inspect-artifact.mjs";
 
 function tarEntries(bytes) {
   const entries = [];
@@ -86,7 +86,7 @@ assert.equal(ready.manifestHash, sha256(read(".app-build/manifest.json")));
 assert.equal(ready.nextBuildId, read(".app-next/BUILD_ID").toString("utf8").trim());
 const prerender = JSON.parse(read(".app-next/prerender-manifest.json").toString("utf8"));
 const projects = Object.keys(prerender.routes).filter(route => route.startsWith("/projects/"));
-assert.deepEqual(projects.sort(), profile === "review" ? candidates().map(project => `/projects/${project.slug}`).sort() : []);
+assert.deepEqual(projects.sort(), (profile === "review" ? candidates() : publishedCandidates()).map(project => `/projects/${project.slug}`).sort());
 for (const [name, entry] of merged) {
   if (!name.startsWith("app/") || name === "app/.app-next/cache" || name.startsWith("app/.app-next/cache/")) continue;
   if (!["0", "5", "7"].includes(entry.type)) continue;

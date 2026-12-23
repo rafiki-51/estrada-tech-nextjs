@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolveConfig } from "./app-config.mjs";
 import { sha256 } from "./artifact-validation.mjs";
-import { allowedFiles, safeFile, contextOwner, contextDigest, verifyContext } from "./container-context.mjs";
+import { allowedFiles, safeFile, sourcePath, contextOwner, contextDigest, verifyContext } from "./container-context.mjs";
+import { publishedContextBytes, publishedContextFile } from "./project-content.mjs";
 
 export function acquireStagingLock(root, profile) {
   allowedFiles(profile);
@@ -50,9 +51,12 @@ export function prepareContext(root, config, { refresh = false } = {}) {
     fs.mkdirSync(temporary);
     const records = [];
     for (const relative of files) {
-      const bytes = fs.readFileSync(safeFile(sourceRoot, relative));
-      const staged = relative === ".dockerignore" && config.profile === "review"
-        ? Buffer.concat([bytes, Buffer.from("\n# REVIEW local: única excepción editorial autorizada\n!src/content/project-candidates.ts\n")]) : bytes;
+      const bytes = fs.readFileSync(safeFile(sourceRoot, sourcePath(relative)));
+      // PUBLIC receives a derived file with the approved published records only; the
+      // inventory itself never enters its context. Generation repeats the cross-check.
+      const staged = relative === publishedContextFile ? publishedContextBytes(sourceRoot)
+        : relative === ".dockerignore" && config.profile === "review"
+          ? Buffer.concat([bytes, Buffer.from("\n# REVIEW local: única excepción editorial autorizada\n!src/content/project-candidates.ts\n")]) : bytes;
       const destination = path.join(temporary, ...relative.split("/"));
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.writeFileSync(destination, staged, { flag: "wx" });
@@ -62,7 +66,7 @@ export function prepareContext(root, config, { refresh = false } = {}) {
     receipt.contextDigest = contextDigest(receipt);
     fs.writeFileSync(path.join(temporary, "build-context.json"), JSON.stringify(receipt, null, 2));
     verifyContext(temporary);
-    for (const record of records) if (sha256(fs.readFileSync(safeFile(sourceRoot, record.path))) !== record.sourceHash) throw new Error("La fuente cambió durante la preparación");
+    for (const record of records) if (sha256(fs.readFileSync(safeFile(sourceRoot, sourcePath(record.path)))) !== record.sourceHash) throw new Error("La fuente cambió durante la preparación");
     // Never remove arbitrary paths: prior owned snapshots stay inside staging for audit.
     if (fs.existsSync(target)) fs.renameSync(target, path.join(base, `.previous-${config.profile}-${randomUUID()}`));
     fs.renameSync(temporary, target);
@@ -77,7 +81,7 @@ export function prepareContext(root, config, { refresh = false } = {}) {
 export function verifySourceContext(contextRoot, sourceRoot) {
   const receipt = verifyContext(contextRoot);
   for (const record of receipt.files) {
-    if (sha256(fs.readFileSync(safeFile(sourceRoot, record.path))) !== record.sourceHash) throw new Error("Contexto obsoleto: cambió una entrada del repositorio");
+    if (sha256(fs.readFileSync(safeFile(sourceRoot, sourcePath(record.path)))) !== record.sourceHash) throw new Error("Contexto obsoleto: cambió una entrada del repositorio");
   }
   return receipt;
 }

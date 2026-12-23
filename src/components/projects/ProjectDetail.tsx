@@ -15,7 +15,9 @@ import styles from "./projects.module.css";
 export function ProjectDetail({ project }: { project: Project }) {
   const details = project.details;
   const status = getProjectStatus(project);
-  const services = getEnabledServicePages().filter(({ service }) => project.relatedServiceIds?.some(id => id === service.id));
+  // Related services follow the order of relatedServiceIds; disabled pages are skipped.
+  const pages = getEnabledServicePages();
+  const services = (project.relatedServiceIds ?? []).flatMap(id => pages.filter(({ service }) => service.id === id));
   const gallery = details?.gallery ?? [];
   return <div className={`corporate-portfolio ${styles.page}`}>
     <ProjectReviewNotice />
@@ -50,8 +52,8 @@ export function ProjectDetail({ project }: { project: Project }) {
     {details?.value && <section className={styles.section} aria-labelledby="value-title"><div className={styles.shell}><h2 id="value-title">Valor y propósito</h2><p className={styles.intro}>{details.value}</p></div></section>}
     <ProjectScope project={project} />
     {!!services.length && <section className={styles.section} aria-labelledby="related-title"><div className={styles.shell}><h2 id="related-title">Servicios relacionados</h2>
-      {project.id === "roomies" && <p className={styles.intro}>La relación con Cloud Solutions corresponde a la integración de Firebase Authentication y Cloud Firestore como servicios administrados.</p>}
-      <ul className={styles.related}>{services.map(({ service }) => <li key={service.id}><Link href={`/services/${service.slug}`} className={styles.link}>{service.name}</Link></li>)}</ul>
+      {project.id === "roomies" && <p className={styles.intro}>La relación con Soluciones cloud corresponde a la integración de Firebase Authentication y Cloud Firestore como servicios administrados.</p>}
+      <ul className={styles.related} data-related-services="">{services.map(({ service }) => <li key={service.id}><Link href={`/services/${service.slug}`} className={styles.link}>{service.spanishName}</Link></li>)}</ul>
     </div></section>}
     <ProjectContactSection />
   </div>;

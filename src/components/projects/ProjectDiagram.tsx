@@ -4,7 +4,7 @@ import styles from "./projects.module.css";
 
 const kindLabels: Record<ProjectDiagramData["kind"], string> = {
   functional: "Flujo funcional", logical: "Arquitectura lógica", network: "Topología conceptual",
-  dimensional: "Modelo dimensional", build: "Construcción de imágenes", kubernetes: "Configuración declarativa",
+  dimensional: "Modelo dimensional", build: "Construcción de imágenes", deployment: "Flujo de despliegue", kubernetes: "Configuración declarativa",
 };
 
 function labelLines(label: string) {

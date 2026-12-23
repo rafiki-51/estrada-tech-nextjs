@@ -52,7 +52,7 @@ export function prepareControl({ root, record, assetsRoot, configuration }) {
     repositoryResource: configuration.repositoryResource, buckets: configuration.buckets,
     binaries: record.binaries, buildkitImage: record.buildkitImage.reference,
     specs: { source: JSON.parse(blob("cloudbuild.dev.yaml")), publisher: JSON.parse(blob("cloudbuild.publish.yaml")) },
-    sourceBaseline: Object.fromEntries(commonFiles.filter(p => !p.startsWith("public/") && !p.startsWith("src/") || ["src/content/project-candidates.ts", "src/lib/app-config.ts", "src/lib/projects.ts", "src/lib/project-filter.ts", "src/lib/site-metadata.ts", "src/lib/contact/availability.ts", "src/app/robots.ts", "src/app/sitemap.ts"].includes(p)).map(p => [p, sha256(blob(p))])),
+    sourceBaseline: Object.fromEntries(commonFiles.filter(p => !p.startsWith("public/") && !p.startsWith("src/") || ["src/content/project-candidates.ts", "src/content/project-publication.mjs", "src/lib/app-config.ts", "src/lib/projects.ts", "src/lib/project-filter.ts", "src/lib/site-metadata.ts", "src/lib/contact/availability.ts", "src/app/robots.ts", "src/app/sitemap.ts"].includes(p)).map(p => [p, sha256(blob(p))])),
     runtimeScripts: Object.fromEntries(["scripts/container-entrypoint.mjs", "scripts/app-config.mjs", "scripts/artifact-validation.mjs"].map(p => [p, sha256(blob(p))])),
     projectRoutes: candidates().map(p => "/projects/" + p.slug),
     packages: Object.fromEntries(Object.entries(JSON.parse(blob("package.json")).dependencies).filter(([p]) => ["next", "react", "react-dom", "sharp"].includes(p))),

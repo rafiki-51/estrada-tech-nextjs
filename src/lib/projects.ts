@@ -17,6 +17,7 @@ export function getFeaturedProjects(location: "portfolio" | "home") {
   return getVisibleProjects().filter(project => project.featuredIn?.[location] !== undefined).sort((a, b) => a.featuredIn![location]! - b.featuredIn![location]!);
 }
 export function toProjectCard(project: Project): ProjectCardData {
-  const { id, slug, name, categoryId, area, summary, nature, maturity, visual, subtitle, capabilities, statusDescription } = project;
-  return { id, slug, name, categoryId, area, summary, nature, maturity, visual, subtitle, capabilities, statusDescription };
+  // Cards never show the subtitle, so it is not sent to them (nor to the client catalog).
+  const { id, slug, name, categoryId, area, summary, nature, maturity, visual, capabilities, statusDescription } = project;
+  return { id, slug, name, categoryId, area, summary, nature, maturity, visual, capabilities, statusDescription };
 }

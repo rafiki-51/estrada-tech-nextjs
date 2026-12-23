@@ -1,7 +1,9 @@
 import "server-only";
 import type { Project } from "@/types/project";
 
-// Editorial preparation does not authorize publication.
+// Editorial preparation does not authorize publication. Only records listed in
+// src/content/project-publication.mjs may carry publication: "published"; the build
+// fails closed when both sets differ.
 export const projectCandidates: readonly Project[] = [
   {
     "id": "rafapet",
@@ -222,8 +224,8 @@ export const projectCandidates: readonly Project[] = [
       ]
     },
     "featuredIn": {
-      "portfolio": 1,
-      "home": 1
+      "portfolio": 2,
+      "home": 2
     },
     "maturity": "in-development"
   },
@@ -235,11 +237,12 @@ export const projectCandidates: readonly Project[] = [
     "categoryId": "process-digitalization",
     "area": "Invitaciones digitales y gestión de asistencia",
     "summary": "Una experiencia digital para comunicar una invitación privada y organizar la asistencia a un evento.",
-    "publication": "draft",
-    "selection": "featured",
+    "publication": "published",
+    "selection": "complementary",
     "editorialStatus": "prepared",
     "nature": "own-product",
-    "statusDescription": "Proyecto propio; alcance de un evento",
+    "maturity": "in-operation",
+    "statusDescription": "Proyecto propio en uso para un evento privado",
     "capabilities": [
       "Invitaciones privadas",
       "Confirmación de asistencia",
@@ -254,6 +257,10 @@ export const projectCandidates: readonly Project[] = [
       "software",
       "transformation"
     ],
+    "seo": {
+      "title": "Invitaciones digitales y asistencia",
+      "description": "Producto propio para invitaciones privadas, confirmación de asistencia y administración de invitados con exportación a CSV."
+    },
     "details": {
       "context": "Este proyecto nace de la necesidad de modernizar la organización de eventos privados mediante una experiencia digital personalizada, integrando la presentación de invitaciones, la confirmación de asistencia y la administración centralizada de invitados. La solución transforma un proceso tradicionalmente gestionado mediante mensajes, llamadas y hojas de cálculo en una experiencia digital organizada.",
       "need": "Reunir confirmaciones y preferencias sin depender de mensajes dispersos o transcripción manual.",
@@ -415,125 +422,141 @@ export const projectCandidates: readonly Project[] = [
           ]
         }
       ]
-    },
-    "featuredIn": {
-      "portfolio": 2,
-      "home": 2
     }
   },
   {
     "id": "estrada",
     "slug": "estrada-engineering",
     "name": "Estrada Engineering",
-    "subtitle": "Plataforma web corporativa",
-    "categoryId": "corporate-web",
+    "subtitle": "Plataforma corporativa segura en Google Cloud",
+    "categoryId": "technology-engineering",
     "area": "Plataforma web corporativa",
-    "summary": "Un sitio corporativo que transforma una presencia profesional en una presentación organizada de servicios y capacidades de ingeniería.",
-    "publication": "draft",
+    "summary": "El sitio de esta empresa, construido y desplegado con las mismas prácticas de seguridad, identidad e infraestructura que proponemos para los sistemas de nuestros clientes.",
+    "publication": "published",
     "selection": "featured",
     "editorialStatus": "prepared",
     "nature": "own-product",
-    "statusDescription": "Rediseño local en desarrollo",
+    "maturity": "in-operation",
+    "statusDescription": "Plataforma propia en operación",
     "capabilities": [
-      "Identidad y servicios",
-      "Catálogo filtrable",
-      "Contenido bilingüe"
+      "Infraestructura como código",
+      "Mínimo privilegio",
+      "Controles fail-closed"
     ],
     "visual": {
       "kind": "illustration",
-      "graphic": "corporate",
+      "graphic": "cloud-lab",
       "tone": "blue"
     },
     "relatedServiceIds": [
-      "software",
-      "transformation"
+      "security",
+      "cloud",
+      "software"
     ],
+    "seo": {
+      "title": "Estrada Engineering: seguridad e infraestructura cloud",
+      "description": "Caso de estudio: plataforma corporativa en Google Cloud con Terraform, identidades de mínimo privilegio, imágenes analizadas y controles fail-closed."
+    },
     "details": {
-      "context": "Estrada Engineering es una plataforma web corporativa concebida para comunicar la identidad, los servicios y las capacidades de una empresa de ingeniería tecnológica. El proyecto representa la evolución de un sitio profesional hacia una plataforma empresarial, integrando estrategia de comunicación, diseño de experiencia de usuario y una arquitectura de software modular, preparada para crecer junto con el negocio.",
-      "need": "Explicar qué hace la marca, qué necesidades puede abordar y cómo iniciar una conversación sobre un proyecto.",
-      "solution": "La landing conecta identidad, seis áreas de servicios, metodología y proyectos. El catálogo permite explorar categorías y fichas; los perfiles profesionales complementan la presentación del fundador.",
-      "experience": "La navegación conecta identidad, necesidades empresariales, servicios y proyectos. Los filtros del catálogo y las plantillas compartidas facilitan la exploración del contenido.",
-      "value": "El sitio busca consolidar la identidad de la marca, comunicar su oferta y facilitar conversaciones con potenciales clientes. La separación entre contenido y presentación permite ampliar servicios y casos de estudio, y ofrece una base para el posicionamiento orgánico futuro.",
-      "scope": "Proyecto propio de Estrada Engineering en evolución hacia una plataforma web corporativa, con integración progresiva de servicios, portafolio, contenido y contacto empresarial. El caso describe el rediseño local.",
+      "context": "Estrada Engineering es el sitio corporativo de esta empresa y, a la vez, su caso de estudio más directo. Además de presentar servicios y proyectos, se construyó como se construye un sistema empresarial: con infraestructura reproducible, identidades separadas por función y controles que detienen un error antes de que llegue a producción.",
+      "need": "Publicar un sitio corporativo sin depender de configuraciones manuales, credenciales permanentes ni permisos amplios, con la garantía de que el contenido en preparación nunca se publique por error.",
+      "solution": "La infraestructura se declara con Terraform y se aplica solo después de revisar el plan exacto. Cada función (administrar, publicar imágenes y ejecutar la aplicación) tiene su propia cuenta de servicio, con permisos acotados y sin llaves permanentes. Las imágenes se construyen con un contexto cerrado, se analizan antes de publicarse y se despliegan en Cloud Run por su digest.",
+      "experience": "Para quien visita el sitio, la seguridad no se nota: recorre servicios, proyectos y artículos en una interfaz rápida y accesible. Por debajo, cada página tiene metadatos propios, el contenido en preparación no entra en la versión pública y los entornos de prueba no aparecen en buscadores.",
+      "value": "El sitio demuestra en un sistema real que la seguridad se diseña desde el inicio y no se agrega al final. La infraestructura como código permite reconstruir o revertir el entorno de forma controlada, y la separación de identidades limita el impacto de un error o de una credencial comprometida.",
+      "scope": "Proyecto propio, desarrollado y operado por Estrada Engineering. El caso describe prácticas de arquitectura y seguridad sin publicar identificadores, configuraciones sensibles ni detalles que faciliten un ataque. Algunas automatizaciones, como la integración continua, se incorporan de forma gradual.",
       "architecture": {
-        "description": "Contenido tipado y componentes reutilizables en Next.js App Router. La composición se realiza principalmente en servidor; el filtro del catálogo concentra la interacción cliente."
+        "description": "Aplicación Next.js empaquetada en un contenedor y ejecutada en Cloud Run, con imágenes en Artifact Registry e infraestructura declarada en Terraform. Los perfiles de construcción separan el contenido de revisión del contenido público."
       },
       "stack": [
         "Next.js",
-        "React",
         "TypeScript",
-        "Tailwind"
+        "Docker",
+        "Terraform",
+        "Cloud Run",
+        "Artifact Registry"
       ],
       "modules": [
         {
           "id": "module-1",
-          "title": "Identidad corporativa",
-          "description": "Propósito, misión, visión, valores y filosofía de la marca.",
-          "icon": "compass"
+          "title": "Infraestructura como código",
+          "description": "Recursos de Google Cloud declarados en Terraform y aplicados tras revisar el plan.",
+          "icon": "cloud"
         },
         {
           "id": "module-2",
-          "title": "Servicios",
-          "description": "Seis áreas de consulta con páginas individuales.",
-          "icon": "code"
+          "title": "Identidades por función",
+          "description": "Cuentas de servicio separadas para administrar, publicar y ejecutar, sin llaves permanentes.",
+          "icon": "shield"
         },
         {
           "id": "module-3",
-          "title": "Portafolio",
-          "description": "Categorías, filtros y fichas de proyectos candidatas.",
-          "icon": "flow"
+          "title": "Mínimo privilegio",
+          "description": "Permisos acotados a cada función y, cuando es posible, a recursos concretos.",
+          "icon": "shield"
         },
         {
           "id": "module-4",
-          "title": "Contenido especializado",
-          "description": "Artículos sobre tecnología e ingeniería.",
-          "icon": "code"
+          "title": "Cadena de imágenes",
+          "description": "Contexto de construcción cerrado, análisis de vulnerabilidades y despliegue por digest.",
+          "icon": "flow"
         },
         {
           "id": "module-5",
-          "title": "Perfil bilingüe",
-          "description": "Presentación profesional en español e inglés.",
+          "title": "Separación de contenido",
+          "description": "Perfiles de revisión y público; lo que está en preparación no entra en la versión pública.",
           "icon": "compass"
         },
         {
           "id": "module-6",
-          "title": "Experiencia digital",
-          "description": "Navegación estructurada, estilos adaptables y componentes reutilizables.",
+          "title": "Controles fail-closed",
+          "description": "Pruebas que detienen la construcción ante contenido privado, enlaces rotos o metadatos inválidos.",
           "icon": "code"
         }
       ],
       "diagrams": [
         {
-          "id": "corporate-architecture",
-          "kind": "logical",
-          "title": "Contenido y presentación corporativa",
-          "description": "Capas de composición del sitio; las conexiones indican organización y dependencia, no un pipeline de datos.",
+          "id": "code-to-cloud",
+          "kind": "deployment",
+          "title": "Del código a la nube",
+          "description": "Recorrido de un cambio hasta producción; cada paso puede detener el despliegue.",
           "width": 800,
-          "height": 550,
+          "height": 820,
           "nodes": [
             {
               "id": "n0",
-              "label": "Navegador y rutas",
+              "label": "Repositorio",
               "x": 400,
               "y": 65
             },
             {
               "id": "n1",
-              "label": "Next.js App Router",
+              "label": "Construcción con contexto cerrado",
               "x": 400,
               "y": 200
             },
             {
               "id": "n2",
-              "label": "Componentes React",
+              "label": "Análisis de vulnerabilidades",
               "x": 400,
               "y": 335
             },
             {
               "id": "n3",
-              "label": "Modelos de contenido",
+              "label": "Artifact Registry (digest)",
               "x": 400,
               "y": 470
+            },
+            {
+              "id": "n4",
+              "label": "Plan de Terraform revisado",
+              "x": 400,
+              "y": 605
+            },
+            {
+              "id": "n5",
+              "label": "Cloud Run",
+              "x": 400,
+              "y": 740
             }
           ],
           "edges": [
@@ -548,6 +571,14 @@ export const projectCandidates: readonly Project[] = [
             {
               "to": "n3",
               "from": "n2"
+            },
+            {
+              "to": "n4",
+              "from": "n3"
+            },
+            {
+              "to": "n5",
+              "from": "n4"
             }
           ]
         }
@@ -559,23 +590,33 @@ export const projectCandidates: readonly Project[] = [
             "Next.js App Router",
             "React",
             "TypeScript",
-            "Tailwind CSS"
+            "Tailwind CSS",
+            "Zod"
           ]
         },
         {
-          "title": "Conceptos",
+          "title": "Infraestructura",
           "items": [
-            "Componentes de servidor",
-            "Contenido tipado",
-            "Generación estática",
-            "Metadata por página"
+            "Google Cloud Run",
+            "Artifact Registry",
+            "Terraform",
+            "Docker"
+          ]
+        },
+        {
+          "title": "Seguridad",
+          "items": [
+            "Cuentas de servicio dedicadas",
+            "Tokens de corta duración",
+            "Análisis de vulnerabilidades",
+            "Despliegue por digest"
           ]
         }
       ]
     },
     "featuredIn": {
-      "portfolio": 3,
-      "home": 3
+      "portfolio": 1,
+      "home": 1
     }
   },
   {
@@ -1235,11 +1276,11 @@ export const projectCandidates: readonly Project[] = [
     "categoryId": "technology-engineering",
     "area": "Integración y análisis de datos",
     "summary": "Un proyecto académico que organiza datos desde un origen relacional hasta un modelo orientado a consultas.",
-    "publication": "draft",
+    "publication": "published",
     "selection": "complementary",
     "editorialStatus": "prepared",
     "nature": "academic",
-    "statusDescription": "Proyecto académico",
+    "statusDescription": "Proyecto académico y de práctica",
     "capabilities": [
       "Integración de datos",
       "Modelo dimensional",
@@ -1254,13 +1295,17 @@ export const projectCandidates: readonly Project[] = [
       "software",
       "transformation"
     ],
+    "seo": {
+      "title": "Integración de datos con Oracle",
+      "description": "Proyecto académico de ingeniería de datos: ETL con SQL y PL/SQL desde un origen relacional hasta un modelo dimensional en Oracle."
+    },
     "details": {
       "context": "Proyecto de ingeniería de datos orientado a la integración, transformación y organización de información transaccional relacionada con compras y almacén. La solución explora la construcción de una arquitectura de datos que transforma información operativa en estructuras dimensionales orientadas a consultas analíticas, mediante procesos de extracción, transformación y carga.",
       "need": "Preparar información dispersa en estructuras que faciliten su consulta y análisis.",
       "solution": "Los datos pasan por un área de preparación y procesos de extracción, transformación y carga hacia un modelo dimensional.",
       "experience": "El trabajo se expresa mediante modelos de datos, procesos ETL y consultas SQL. La lectura conjunta del pipeline y el esquema dimensional permite comprender el recorrido de la información.",
       "value": "La integración y transformación de datos transaccionales busca preparar información consistente para consultas analíticas. El modelo puede servir como base de futuros reportes o soluciones de inteligencia de negocios, fuera del alcance implementado del proyecto.",
-      "scope": "Proyecto académico de ingeniería de datos con tecnologías Oracle. Explora integración, ETL y modelos dimensionales mediante cargas de inserción; no incluye dashboards ni una operación analítica productiva.",
+      "scope": "Proyecto académico de ingeniería de datos con tecnologías Oracle, desarrollado con datos de ejercicios universitarios y de práctica, sin información de organizaciones reales. Explora integración, ETL y modelos dimensionales mediante cargas de inserción; no incluye dashboards ni una operación analítica productiva.",
       "architecture": {
         "description": "Oracle SQL y PL/SQL para origen relacional, staging, procesos ETL y modelo dimensional."
       },
@@ -1482,7 +1527,7 @@ export const projectCandidates: readonly Project[] = [
     "categoryId": "technology-engineering",
     "area": "Contenedores y despliegue de aplicaciones",
     "summary": "Un laboratorio técnico sobre empaquetado de aplicaciones y configuración de su despliegue.",
-    "publication": "draft",
+    "publication": "published",
     "selection": "complementary",
     "editorialStatus": "prepared",
     "nature": "lab",
@@ -1501,13 +1546,17 @@ export const projectCandidates: readonly Project[] = [
       "cloud",
       "software"
     ],
+    "seo": {
+      "title": "Laboratorio de Docker y Kubernetes",
+      "description": "Laboratorio de construcción multietapa con Docker y configuración declarativa de Deployment y Service en Kubernetes."
+    },
     "details": {
       "context": "Laboratorio de ingeniería tecnológica orientado a explorar la construcción, empaquetado y despliegue de aplicaciones mediante tecnologías de contenedores. El proyecto integra diferentes estrategias de construcción de imágenes Docker y configuraciones declarativas de Kubernetes, utilizando aplicaciones web como escenarios de experimentación.",
       "need": "Explorar cómo separar la construcción de una aplicación de su entorno de ejecución.",
       "solution": "El laboratorio reúne imágenes simples y multietapa, aplicaciones web y manifiestos que describen Deployment y Service en Kubernetes.",
       "experience": "Los ejemplos separan la construcción multietapa de un frontend y la configuración de una aplicación backend en Kubernetes. Son dos laboratorios independientes.",
       "value": "Los laboratorios exploran estandarización de entornos, portabilidad, separación entre construcción y ejecución y configuración declarativa. La construcción multietapa ofrece una vía para estudiar optimización de imágenes; estos objetivos no equivalen a mejoras medidas ni a alta disponibilidad.",
-      "scope": "Laboratorio técnico de aprendizaje y experimentación con Docker y Kubernetes. Incluye construcción de imágenes y configuración declarativa; la ejecución actual y la operación productiva no están verificadas.",
+      "scope": "Laboratorios prácticos en un entorno local con Docker y Minikube. No representan una implementación productiva ni una validación de extremo a extremo de todos sus componentes.",
       "architecture": {
         "description": "Docker para construcción de imágenes; Node.js, Express, React, Vite y Nginx en los ejemplos; manifiestos Kubernetes para describir recursos."
       },
@@ -1708,7 +1757,9 @@ export const projectCandidates: readonly Project[] = [
         {
           "title": "Contexto local documentado",
           "items": [
-            "Minikube"
+            "Docker Desktop",
+            "Minikube",
+            "WSL 2"
           ]
         }
       ]
