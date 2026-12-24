@@ -34,7 +34,11 @@ export function prepareContext(root, config, { refresh = false } = {}) {
   try {
     if (fs.existsSync(target)) {
       if (!refresh) throw new Error("Colisión con contexto existente; no se sobrescribe");
-      verifyContext(target); // Refresh only an intact context created by this tool.
+      // Refresh only an intact snapshot created by this tool. It is checked against its own
+      // receipt (owner, configuration, digest, sizes, hashes, no extra or missing files), not
+      // against HEAD's allowlist, so a changed allowlist does not block retiring it. It is
+      // never built: the new context below is verified strictly against HEAD.
+      verifyContext(target, { inventory: "receipt" });
     }
     const files = allowedFiles(config.profile);
     const git = args => execFileSync("git", args, { cwd: sourceRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
@@ -67,7 +71,8 @@ export function prepareContext(root, config, { refresh = false } = {}) {
     fs.writeFileSync(path.join(temporary, "build-context.json"), JSON.stringify(receipt, null, 2));
     verifyContext(temporary);
     for (const record of records) if (sha256(fs.readFileSync(safeFile(sourceRoot, sourcePath(record.path)))) !== record.sourceHash) throw new Error("La fuente cambió durante la preparación");
-    // Never remove arbitrary paths: prior owned snapshots stay inside staging for audit.
+    // The verified previous snapshot is renamed to .previous-<profile>-<uuid> inside the
+    // staging directory and kept for audit; nothing is deleted.
     if (fs.existsSync(target)) fs.renameSync(target, path.join(base, `.previous-${config.profile}-${randomUUID()}`));
     fs.renameSync(temporary, target);
     temporary = undefined;

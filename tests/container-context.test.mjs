@@ -89,6 +89,85 @@ test("a previously valid snapshot is stale when an authorized source changes", (
   assert.throws(() => verifySourceContext(root, source));
 })));
 
+// Writes a receipt with a coherent digest, as the preparation tool would have written it.
+function writeReceipt(root, receipt) {
+  receipt.contextDigest = contextDigest(receipt);
+  fs.writeFileSync(path.join(root, "build-context.json"), JSON.stringify(receipt));
+  return receipt;
+}
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+// A PUBLIC snapshot prepared under an older allowlist: it lacks one file HEAD now allows and
+// holds one HEAD no longer allows. Its own receipt describes it exactly.
+const legacyInput = "scripts/legacy-input.mjs";
+function legacySnapshot(root) {
+  const receipt = populate(root);
+  const [removed] = receipt.files.splice(1, 1);
+  fs.rmSync(path.join(root, ...removed.path.split("/")));
+  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(root, ...legacyInput.split("/")), legacyInput);
+  receipt.files.push({ path: legacyInput, bytes: Buffer.byteLength(legacyInput), sha256: sha256(legacyInput), sourceHash: sha256(legacyInput) });
+  receipt.files.sort(byPath);
+  return writeReceipt(root, receipt);
+}
+
+test("a snapshot from an older allowlist fails by default and passes against its own receipt", () => fixture(root => {
+  const receipt = legacySnapshot(root);
+  assert.ok(!allowedFiles("public").includes(legacyInput));
+  assert.notDeepEqual(receipt.files.map(file => file.path), allowedFiles("public"));
+  assert.throws(() => verifyContext(root), /Inventario no autorizado/);
+  assert.throws(() => verifyContext(root, { inventory: "current" }), /Inventario no autorizado/);
+  assert.equal(verifyContext(root, { inventory: "receipt" }).contextDigest, receipt.contextDigest);
+}));
+
+test("receipt mode keeps rejecting extra, tampered, unordered, duplicated or self-listed inventories", async t => {
+  const cases = [
+    ["extra file", /Archivos extra o faltantes/, root => fs.writeFileSync(path.join(root, "unexpected.txt"), "unexpected")],
+    ["missing file", /no such file|ENOENT/, (root, receipt) => fs.rmSync(path.join(root, ...receipt.files[0].path.split("/")))],
+    ["altered hash, same size", /Hash de entrada incompatible/, (root, receipt) => {
+      fs.writeFileSync(path.join(root, ...receipt.files[0].path.split("/")), "X".repeat(receipt.files[0].bytes));
+    }],
+    ["unordered list", /desordenado/, (root, receipt) => {
+      [receipt.files[0], receipt.files[1]] = [receipt.files[1], receipt.files[0]];
+      writeReceipt(root, receipt);
+    }],
+    ["duplicated entry", /duplicados/, (root, receipt) => {
+      receipt.files.splice(1, 0, { ...receipt.files[0] });
+      writeReceipt(root, receipt);
+    }],
+    ["build-context.json listed", /inventariarse/, (root, receipt) => {
+      receipt.files.push({ path: "build-context.json", bytes: 1, sha256: "a".repeat(64), sourceHash: "a".repeat(64) });
+      receipt.files.sort(byPath);
+      writeReceipt(root, receipt);
+    }],
+    ["empty inventory", /vacío/, (root, receipt) => {
+      receipt.files = [];
+      writeReceipt(root, receipt);
+    }],
+    ["incoherent digest", /Digest del contexto incompatible/, (root, receipt) => {
+      receipt.provenance.baseCommit = "b".repeat(40);
+      fs.writeFileSync(path.join(root, "build-context.json"), JSON.stringify(receipt));
+    }],
+  ];
+  for (const [name, expected, tamper] of cases) await t.test(name, () => fixture(root => {
+    const receipt = legacySnapshot(root);
+    assert.doesNotThrow(() => verifyContext(root, { inventory: "receipt" }));
+    tamper(root, receipt);
+    assert.throws(() => verifyContext(root, { inventory: "receipt" }), expected);
+  }));
+});
+
+test("the default inventory mode stays strict and only refresh uses the receipt inventory", () => fixture(root => {
+  legacySnapshot(root);
+  for (const options of [undefined, {}, { dependencies: true }, { dependencies: true, applicationLock: true }]) {
+    assert.throws(() => verifyContext(root, options), /Inventario no autorizado/);
+  }
+  assert.throws(() => verifySourceContext(root, root), /Inventario no autorizado/);
+  assert.throws(() => verifyContext(root, { inventory: "anything" }), /Modo de inventario no autorizado/);
+  const uses = Object.fromEntries(["scripts/app.mjs", "scripts/container-build.mjs", "scripts/ci/source.mjs", "scripts/prepare-container-context.mjs"]
+    .map(file => [file, (fs.readFileSync(file, "utf8").match(/inventory:\s*"receipt"/g) ?? []).length]));
+  assert.deepEqual(uses, { "scripts/app.mjs": 0, "scripts/container-build.mjs": 0, "scripts/ci/source.mjs": 0, "scripts/prepare-container-context.mjs": 1 });
+}));
+
 test("container build rejects contradictory profile or source before generating any output", () => fixture(root => {
   populate(root);
   const script = fileURLToPath(new URL("../scripts/container-build.mjs", import.meta.url));

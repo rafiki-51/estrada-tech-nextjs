@@ -144,4 +144,29 @@ test("manual versioned release pins the owner-approved DEV artifact and risk sco
   assert.equal(release.riskAcceptance.profile, "review");
   assert.equal(release.riskAcceptance.reevaluateBeforeCloudIntake, true);
   assert.equal(release.riskAcceptance.allowProduction, false);
+
+  // Constants of the current owner acceptance (2026-12-23, manifest 16b01ec8...). Like the web
+  // manifest pin above, they are updated on every approved rotation, never to make a test pass.
+  const risk = release.riskAcceptance;
+  assert.equal(risk.cves.length, 30);
+  assert.equal(new Set(risk.cves).size, risk.cves.length, "Duplicated CVE in the acceptance");
+  // CVE-2023-45853 (zlib/MiniZip) is listed in cves and also recorded as a false positive.
+  for (const id of ["CVE-2026-137201", "CVE-2026-146838", "CVE-2023-45853"]) assert.ok(risk.cves.includes(id), id);
+  assert.deepEqual(risk.falsePositives, ["CVE-2023-45853"]);
+  assert.ok(release.decisionReference.includes("CVE-2026-137201"));
+  assert.ok(release.decisionReference.includes("semver 6.3.2"));
+  assert.deepEqual(release.supersedes, {
+    manifestDigest: "sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a",
+    releaseCommit: "a53bb3d",
+    expiresAt: release.expiresAt,
+  });
+  assert.notEqual(release.supersedes.manifestDigest, risk.manifestDigest);
+
+  // The notification Job keeps its approved image: same digest in the record and in its HCL.
+  const job = release.contactNotificationJob;
+  assert.ok(job.image.endsWith("@sha256:32d9c13f5ff63321ef75bf32a603c18890eb8ac1d6a8b28061e9ce5646518cd0"));
+  assert.equal(job.sourceRevision, "c02dc7d96cc661ac59d3b705314710d61c6a914d");
+  const jobHcl = fs.readFileSync(new URL("../infra/environments/dev/contact-notification-job.tf", import.meta.url), "utf8");
+  const jobImages = [...jobHcl.matchAll(/^\s*image\s*=\s*"([^"]+)"/gm)].map(match => match[1]);
+  assert.deepEqual(jobImages, [job.image]);
 });

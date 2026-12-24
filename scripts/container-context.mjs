@@ -192,7 +192,22 @@ export function contextDigest(receipt) {
   return sha256(JSON.stringify({ owner: receipt.owner, schemaVersion: receipt.schemaVersion, config: receipt.config, provenance: receipt.provenance, files: receipt.files }));
 }
 
-export function verifyContext(root, { dependencies = false, applicationLock = false } = {}) {
+// Inventory recorded by a snapshot's own receipt. Only for checking a snapshot that is
+// about to be retired, never one that will be built: it must still be well formed.
+function receiptInventory(paths) {
+  assert.ok(paths.length > 0, "Inventario del recibo vacío");
+  assert.ok(paths.every(file => typeof file === "string"), "Inventario del recibo inválido");
+  assert.equal(new Set(paths).size, paths.length, "Inventario del recibo con duplicados");
+  assert.ok(paths.every((file, index) => index === 0 || paths[index - 1] < file), "Inventario del recibo desordenado");
+  assert.ok(!paths.includes("build-context.json"), "El recibo no puede inventariarse a sí mismo");
+  return paths;
+}
+
+// inventory "current" (default): the receipt must list exactly HEAD's allowlist for the
+// profile. inventory "receipt": the expected inventory comes from the receipt itself.
+// Every other check is the same in both modes.
+export function verifyContext(root, { dependencies = false, applicationLock = false, inventory = "current" } = {}) {
+  if (inventory !== "current" && inventory !== "receipt") throw new Error("Modo de inventario no autorizado");
   const receipt = JSON.parse(fs.readFileSync(safeFile(root, "build-context.json"), "utf8"));
   assert.equal(receipt.owner, contextOwner);
   assert.equal(receipt.schemaVersion, 1);
@@ -201,8 +216,10 @@ export function verifyContext(root, { dependencies = false, applicationLock = fa
   assert.equal(receipt.contextDigest, contextDigest(receipt), "Digest del contexto incompatible");
   assert.match(receipt.provenance?.baseCommit ?? "", /^[a-f0-9]{40}$/);
   assert.equal(typeof receipt.provenance?.workingTreeDirty, "boolean");
-  const expected = allowedFiles(config.profile);
-  assert.deepEqual(receipt.files.map(file => file.path), expected, "Inventario no autorizado");
+  assert.ok(Array.isArray(receipt.files), "Inventario no autorizado");
+  const listed = receipt.files.map(file => file.path);
+  const expected = inventory === "receipt" ? receiptInventory(listed) : allowedFiles(config.profile);
+  assert.deepEqual(listed, expected, "Inventario no autorizado");
   for (const file of receipt.files) {
     assert.match(file.sha256, /^[a-f0-9]{64}$/);
     assert.match(file.sourceHash, /^[a-f0-9]{64}$/);
