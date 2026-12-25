@@ -135,7 +135,7 @@ test("manual versioned release pins the owner-approved DEV artifact and risk sco
   const release = JSON.parse(fs.readFileSync(new URL("../release/dev.json", import.meta.url)));
   const tfvars = JSON.parse(fs.readFileSync(new URL("../infra/environments/dev/release.auto.tfvars.json", import.meta.url)));
   assert.equal(release.kind, "existing-approved"); assert.equal(release.image, tfvars.image);
-  assert.ok(release.image.endsWith("@sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684"));
+  assert.ok(release.image.endsWith("@sha256:949b59e0083b6c24fb0e61e5c703e91937a820fcfd94f0cd8de2721632743b0b"));
   const hcl = fs.readFileSync(new URL("../infra/environments/dev/release.tf", import.meta.url), "utf8");
   assert.ok(hcl.includes(`existing_image = "${release.image}"`));
   assert.equal(release.expiresAt, "2027-02-15T00:00:00-06:00");
@@ -145,19 +145,26 @@ test("manual versioned release pins the owner-approved DEV artifact and risk sco
   assert.equal(release.riskAcceptance.reevaluateBeforeCloudIntake, true);
   assert.equal(release.riskAcceptance.allowProduction, false);
 
-  // Constants of the current owner acceptance (2026-12-23, manifest 16b01ec8...). Like the web
+  // Constants of the current owner acceptance (2026-12-25, manifest 949b59e0...). Like the web
   // manifest pin above, they are updated on every approved rotation, never to make a test pass.
   const risk = release.riskAcceptance;
-  assert.equal(risk.cves.length, 30);
+  assert.equal(risk.cves.length, 29);
   assert.equal(new Set(risk.cves).size, risk.cves.length, "Duplicated CVE in the acceptance");
   // CVE-2023-45853 (zlib/MiniZip) is listed in cves and also recorded as a false positive.
-  for (const id of ["CVE-2026-137201", "CVE-2026-146838", "CVE-2023-45853"]) assert.ok(risk.cves.includes(id), id);
+  for (const id of ["CVE-2026-146838", "CVE-2023-45853"]) assert.ok(risk.cves.includes(id), id);
   assert.deepEqual(risk.falsePositives, ["CVE-2023-45853"]);
+  assert.equal(risk.scannerDatabase, "2026-12-25T13:08:08.418420035Z");
+  // CVE-2026-137201 (semver) was remediated in 7530e38: no longer accepted, recorded as remediated.
+  assert.ok(!risk.cves.includes("CVE-2026-137201"), "Remediated CVE-2026-137201 must not be accepted");
+  assert.deepEqual(risk.remediatedCves, ["CVE-2026-124851", "CVE-2026-150246", "CVE-2026-137201"]);
+  for (const id of risk.remediatedCves) assert.ok(!risk.cves.includes(id), `${id} is both accepted and remediated`);
   assert.ok(release.decisionReference.includes("CVE-2026-137201"));
-  assert.ok(release.decisionReference.includes("semver 6.3.2"));
+  assert.ok(release.decisionReference.includes("semver 6.3.2 in commit 7530e38"));
+  assert.ok(release.decisionReference.includes(risk.manifestDigest));
+  assert.ok(release.decisionReference.includes(risk.scannerDatabase));
   assert.deepEqual(release.supersedes, {
-    manifestDigest: "sha256:9ed5f21f52e187872b24e2ac9492d584b7bde04a07f46b1a0e4e89d7f6d6310a",
-    releaseCommit: "a53bb3d",
+    manifestDigest: "sha256:16b01ec86995c69051786120f3bad58776498d279c74ab40feb1e2bfe70a0684",
+    releaseCommit: "641cfe4",
     expiresAt: release.expiresAt,
   });
   assert.notEqual(release.supersedes.manifestDigest, risk.manifestDigest);
